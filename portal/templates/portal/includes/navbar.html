@@ -34,6 +34,10 @@
 
                     <div class="navbar-dropdown">
                         <a class="navbar-item" href="{% url 'profile' %}">Your Profile</a>
+                        {% if request.user.is_superuser %}
+                        <hr class="navbar-divider">
+                        <a class="navbar-item" href="{% url 'explorer_index' %}"><span class="icon"><i class="fa-solid fa-database" aria-hidden="true"></i></span><span>SQL Explorer</span></a>
+                        {% endif %}
                         <hr class="navbar-divider">
                         <a class="navbar-item" href="{% url 'magiclink:logout' %}?next=/">Log out</a>
                     </div>
