@@ -583,49 +583,7 @@ def user_attendance(request: HttpRequest, pk: Any) -> HttpResponse:
         )
         return redirect(reverse("users_detail", args=(target_user.pk,)))
 
-    # Fetch target user's meeting attendance along with the meetings they *should* be attending
-    user_expected_meetings = target_user.get_expected_meetings(target_semester)
-    user_attendances = MeetingAttendance.objects.filter(
-        user=target_user, meeting__in=user_expected_meetings
-    ).select_related("meeting")
-
-    # Counts
-    group_meetings_total = 0
-    group_meetings_attended = 0
-    workshops_total = 0
-    workshops_attended = 0
-
-    # Connect meetings with the user's attendances to display in a table
-    expected_meetings_rows = []
-    for meeting in user_expected_meetings:
-        meeting: Meeting
-        row = {
-            "meeting": meeting,
-            "attendance": next(
-                (ua for ua in user_attendances if ua.meeting_id == meeting.pk), None
-            ),
-        }
-
-        # Increment counts
-        if meeting.is_attendance_taken:
-            if (
-                meeting.type == Meeting.SMALL_GROUP
-                or meeting.type == Meeting.LARGE_GROUP
-            ):
-                group_meetings_total += 1
-            elif meeting.type == Meeting.WORKSHOP:
-                workshops_total += 1
-
-            if row["attendance"]:
-                if (
-                    meeting.type == Meeting.SMALL_GROUP
-                    or meeting.type == Meeting.LARGE_GROUP
-                ):
-                    group_meetings_attended += row["attendance"].credit
-                elif meeting.type == Meeting.WORKSHOP:
-                    workshops_attended += row["attendance"].credit
-
-        expected_meetings_rows.append(row)
+    summary = target_user.get_attendance_summary(target_semester)
 
     return render(
         request,
@@ -633,11 +591,11 @@ def user_attendance(request: HttpRequest, pk: Any) -> HttpResponse:
         {
             "target_user": target_user,
             "target_semester": target_semester,
-            "expected_meetings_rows": expected_meetings_rows,
-            "group_meetings_total": group_meetings_total,
-            "group_meetings_attended": group_meetings_attended,
-            "workshops_total": workshops_total,
-            "workshops_attended": workshops_attended,
+            "expected_meetings_rows": summary["rows"],
+            "group_meetings_total": summary["group_meetings_total"],
+            "group_meetings_attended": summary["group_meetings_attended"],
+            "workshops_total": summary["workshops_total"],
+            "workshops_attended": summary["workshops_attended"],
         },
     )
 

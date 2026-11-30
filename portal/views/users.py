@@ -7,6 +7,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from django.utils import timezone
 
 from ..models import Enrollment, Organization, Project, Semester, User
 from . import (
@@ -101,9 +102,65 @@ def user_detail(request: HttpRequest, pk: int) -> HttpResponse:
     } | target_semester_context(request)
 
     if "target_semester" in context:
-        context["enrollment"] = Enrollment.objects.filter(
-            semester_id=context["target_semester"].pk, user_id=user.pk
-        ).first()
+        semester: Semester = context["target_semester"]
+        enrollment = (
+            Enrollment.objects.filter(semester=semester, user=user)
+            .select_related("project")
+            .first()
+        )
+        context["enrollment"] = enrollment
+        context["mentored_small_groups"] = user.mentored_small_groups.filter(
+            semester=semester
+        )
+
+        project = enrollment.project if enrollment else None
+        if project:
+            context["teammates"] = project.get_semester_team(semester).exclude(
+                user=user
+            )
+            context["small_group"] = project.small_groups.filter(
+                semester=semester
+            ).first()
+            if enrollment.is_project_lead:
+                context["pitch"] = project.pitches.filter(semester=semester).first()
+                context["proposal"] = project.proposals.filter(
+                    semester=semester
+                ).first()
+                context["presentation"] = project.presentations.filter(
+                    semester=semester
+                ).first()
+
+        # The user's own record for the semester: only they and superusers see it
+        can_see_record = request.user.is_superuser or request.user == user
+        context["can_see_record"] = can_see_record
+        if can_see_record:
+            context["now"] = timezone.now()
+            if enrollment and user.is_rpi:
+                context["attendance"] = user.get_attendance_summary(semester)
+
+            submissions = {
+                submission.status_update_id: submission
+                for submission in user.status_update_submissions.filter(
+                    status_update__semester=semester
+                )
+            }
+            context["status_update_rows"] = [
+                {
+                    "status_update": status_update,
+                    "submission": submissions.get(status_update.pk),
+                }
+                for status_update in semester.status_updates.filter(
+                    opens_at__lte=context["now"]
+                )
+            ]
+            context["mentor_application"] = user.mentor_applications.filter(
+                semester=semester
+            ).first()
+            context["project_applications"] = (
+                user.project_enrollment_applications.filter(semester=semester)
+                .select_related("project")
+                .order_by("created_at")
+            )
     else:
         context["enrollments"] = user.enrollments.select_related("semester", "project")
 

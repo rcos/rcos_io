@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from time import sleep
-from typing import Optional
+from typing import Any, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser, BaseUserManager
@@ -509,6 +509,43 @@ class User(AbstractUser, TimestampedModel):
         # Determine what kinds of meetings this student is expected to attend
         meeting_types = [Meeting.LARGE_GROUP, Meeting.SMALL_GROUP, Meeting.WORKSHOP]
         return Meeting.objects.filter(type__in=meeting_types, semester=semester)
+
+    def get_attendance_summary(self, semester: Semester) -> dict[str, Any]:
+        """The user's expected meetings for a semester paired with their attendance, plus
+        credit totals. Only meetings that take attendance count toward the totals, and
+        each attendance counts for its `credit` (so half credit shows as 0.5)."""
+        expected_meetings = self.get_expected_meetings(semester)
+        attendances = {
+            attendance.meeting_id: attendance
+            for attendance in MeetingAttendance.objects.filter(
+                user=self, meeting__in=expected_meetings
+            ).select_related("meeting")
+        }
+
+        summary: dict[str, Any] = {
+            "rows": [],
+            "group_meetings_total": 0,
+            "group_meetings_attended": 0,
+            "workshops_total": 0,
+            "workshops_attended": 0,
+        }
+        for meeting in expected_meetings:
+            attendance = attendances.get(meeting.pk)
+            summary["rows"].append({"meeting": meeting, "attendance": attendance})
+
+            if not meeting.is_attendance_taken:
+                continue
+            if meeting.type in (Meeting.SMALL_GROUP, Meeting.LARGE_GROUP):
+                key = "group_meetings"
+            elif meeting.type == Meeting.WORKSHOP:
+                key = "workshops"
+            else:
+                continue
+            summary[f"{key}_total"] += 1
+            if attendance:
+                summary[f"{key}_attended"] += attendance.credit
+
+        return summary
 
     def sync_discord(self, is_deleted=False):
         # Discord nickname and roles
