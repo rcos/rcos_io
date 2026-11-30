@@ -1,5 +1,5 @@
 <span class="select">
-    <select name="organization">
+    <select name="organization" aria-label="Organization">
         <option value="">Any organization</option>
         {% for org in organizations %}
         <option value="{{ org.pk }}" {% if organization and organization.pk == org.pk %}selected{% endif %}>{{ org }}</option>

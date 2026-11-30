@@ -1,22 +1,40 @@
-{% extends "portal/base.html" %}
+<!DOCTYPE html>
+{% comment %}
+Standalone on purpose: Django's default 500 handler renders this without a
+request or context processors, and the app may be failing (DB/Redis down).
+Don't extend base.html or use template tags that touch the request, DB, or cache.
+{% endcomment %}
+<html lang="en">
 
-{% block ogp %}
-<meta property="og:title" content="500 Error | RCOS IO" />
-<meta property="og:type" content="website" />
-<meta property="og:url" content="{{ request.build_absolute_uri }}" />
-<meta property="og:description" content="500: Error Occurred" />
-<meta property="og:image" content="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/lockup-red.png" />
-{% endblock %}
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/logo-circle-red.png">
+    <title>500 | RCOS IO</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+</head>
 
-{% block title %}
-500 | RCOS IO
-{% endblock %}
+<body>
+    <nav class="navbar is-danger" role="navigation" aria-label="main navigation">
+        <div class="container">
+            <div class="navbar-brand">
+                <a class="navbar-item" href="/">
+                    <img style="border-radius: 5px;"
+                        src="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/pill-white.png" height="28" alt="RCOS logo">
+                </a>
+            </div>
+        </div>
+    </nav>
 
-{% block content %}
-<section class="section">
-    <div class="container">
-        <h1 class="title">An Error Occurred</h1>
-        <h2 class="subtitle">Yikes! Something went wrong. It's been reported to the maintainers.</h2>
-    </div>
-</section>
-{% endblock %}
+    <main>
+        <section class="section">
+            <div class="container">
+                <h1 class="title">An Error Occurred</h1>
+                <h2 class="subtitle">Yikes! Something went wrong. It's been reported to the maintainers.</h2>
+                <a href="/" class="button is-danger">Go to homepage</a>
+            </div>
+        </section>
+    </main>
+</body>
+
+</html>

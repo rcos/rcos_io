@@ -1,5 +1,5 @@
 <span class="select">
-    <select name="semester">
+    <select name="semester" aria-label="Semester">
         {% for semester in semesters %}
         <option value="{{ semester.id }}" {% if semester == target_semester %} selected {% endif %}>
             {{ semester }}

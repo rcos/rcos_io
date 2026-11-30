@@ -1,5 +1,7 @@
 {% extends "portal/base.html" %}
 
+{% block title %}Log In | RCOS IO{% endblock %}
+
 {% block content %}
 <section class="section">
     <div class="container">
@@ -7,12 +9,12 @@
 
         <div class="columns">
             <div class="column">
-                <form action="{% url 'magiclink:login' %}{% if request.GET.next %}?next={{ request.GET.next }}{% endif %}" method="post">
+                <form action="{% url 'magiclink:login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}" method="post">
                     {% csrf_token %}
                     <div class="field">
                         <label for="{{ login_form.email.id_for_label }}" class="label">{{ login_form.email.label }}</label>
                         <div class="control">
-                            <input class="input" type="text" name="email" id="{{ login_form.email.id_for_label }}" placeholder="Enter your RPI email (or personal if you are a guest)" required>
+                            <input class="input" type="email" name="email" id="{{ login_form.email.id_for_label }}" placeholder="Enter your RPI email (or personal if you are a guest)" autocomplete="email" autofocus required>
                         </div>
                         <p class="help">Use your <b>@rpi.edu</b> email address if you are a student! Otherwise, use an email address that identifies the organization you are a part of or a personal email if not applicable.</p>
                     </div>

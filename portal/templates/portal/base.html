@@ -1,6 +1,6 @@
 {% load portal_extras %}
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="utf-8" />
@@ -55,6 +55,7 @@
 
         .messages .notification {
             width: 25rem;
+            max-width: calc(100vw - 2rem);
         }
     </style>
 </head>
@@ -65,8 +66,8 @@
     {% if messages %}
     <div class="messages">
         {% for message in messages %}
-        <div class="notification {{ message.tags }} mb-1 dissmissable">
-            <button class="delete"></button>
+        <div class="notification {{ message.tags }} mb-1 dissmissable" role="status">
+            <button class="delete" aria-label="Dismiss"></button>
             {{ message }}
         </div>
         {% endfor %}

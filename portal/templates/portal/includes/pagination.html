@@ -1,13 +1,32 @@
-<nav class="pagination is-small" role="navigation" aria-label="pagination">
+{% load portal_extras %}
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="pagination is-small is-centered" role="navigation" aria-label="pagination">
+    {% if page_obj.has_previous %}
+    <a class="pagination-previous" href="{% querystring page=page_obj.previous_page_number %}">Previous</a>
+    {% else %}
+    <a class="pagination-previous is-disabled" aria-disabled="true">Previous</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+    <a class="pagination-next" href="{% querystring page=page_obj.next_page_number %}">Next</a>
+    {% else %}
+    <a class="pagination-next is-disabled" aria-disabled="true">Next</a>
+    {% endif %}
     <ul class="pagination-list">
-        {% for p in page_obj.paginator.page_range %}
+        {% elided_page_range page_obj as page_range %}
+        {% for p in page_range %}
         <li>
+            {% if p == page_obj.paginator.ELLIPSIS %}
+            <span class="pagination-ellipsis">&hellip;</span>
+            {% else %}
             <a
                 class="pagination-link {% if p == page_obj.number %}is-current{% endif %}"
-                aria-label="Goto page {{ p }}"
-                href="?semester={{ target_semester.pk }}&search={{ search }}&page={{ p }}"
+                aria-label="Go to page {{ p }}"
+                {% if p == page_obj.number %}aria-current="page"{% endif %}
+                href="{% querystring page=p %}"
             >{{ p }}</a>
+            {% endif %}
         </li>
         {% endfor %}
     </ul>
 </nav>
+{% endif %}

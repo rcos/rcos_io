@@ -95,3 +95,11 @@ def to_short_repository(repository_url: str):
     return repository_url.removeprefix("https://github.com/").removeprefix(
         "https://www.github.com/"
     )
+
+
+@register.simple_tag
+def elided_page_range(page_obj, on_each_side=2, on_ends=1):
+    """Page numbers around the current page, with `Paginator.ELLIPSIS` for gaps."""
+    return page_obj.paginator.get_elided_page_range(
+        page_obj.number, on_each_side=on_each_side, on_ends=on_ends
+    )
