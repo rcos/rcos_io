@@ -138,17 +138,26 @@
 <section class="hero band">
     <div class="hero-body">
         <div class="container">
-            <h2 class="title is-4">Repositor{{ repositories|length|pluralize:"y,ies" }}</h2>
+            <h2 class="title is-4">Repositor{{ repository_links|length|pluralize:"y,ies" }}</h2>
         </div>
     </div>
 </section>
 <section class="section">
     <div class="container">
-        {% for repository in repositories %}
-            {% include "./sections/repository.html" %}
-        {% empty %}
+        {% if repository_links %}
+        <div hx-get="{% url 'project_repositories' project.slug %}" hx-trigger="load" hx-swap="outerHTML">
+            <noscript>
+                <ul>
+                    {% for repo in repository_links %}
+                    <li><a href="{{ repo.url }}" target="_blank" rel="noopener">{{ repo.short_name }}</a></li>
+                    {% endfor %}
+                </ul>
+            </noscript>
+            <progress class="progress is-small" max="100" aria-label="Loading repositories from GitHub"></progress>
+        </div>
+        {% else %}
         <p class="has-text-weak"><b>{{ project }}</b> has no repositories listed yet.{% if is_owner_or_lead %} Add them from <a href="{% url 'edit_project' project.slug %}">Edit Project</a>.{% endif %}</p>
-        {% endfor %}
+        {% endif %}
         
         {% if request.user.is_superuser %}
         <hr>

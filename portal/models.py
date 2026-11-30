@@ -20,7 +20,6 @@ from django.db.models.signals import post_save, pre_save
 from django.template.defaultfilters import slugify
 from django.urls import reverse
 from django.utils import formats, timezone
-from gql import Client
 from requests import HTTPError
 from sentry_sdk import capture_exception
 
@@ -38,6 +37,9 @@ logger = logging.getLogger(__name__)
 # Upper bound for how long the semester list and active semester stay cached.
 SEMESTER_CACHE_MAX_AGE = 60 * 60 * 24
 _CACHE_MISS = object()
+
+# Cached in place of repository data when GitHub couldn't return it.
+GITHUB_REPO_FAILED = "failed"
 
 
 def sync_discord(sender, instance, created, *args, **kwargs):
@@ -890,16 +892,59 @@ class Project(TimestampedModel):
     def get_absolute_url(self):
         return reverse("projects_detail", kwargs={"slug": self.slug})
 
-    def get_repositories(self, client: Client):
+    def get_repositories(self) -> list[dict[str, Any]]:
+        """Fetches GitHub details for each of this project's repositories.
+
+        Returns one dict per repository: `source` (the ProjectRepository) and `data`
+        (the GitHub repository data, or None if it couldn't be loaded). Results are
+        cached per repo, successes for an hour and failures briefly, so a broken
+        repo doesn't call GitHub on every page view.
+        """
+        sources = list(self.repositories.all())
+        keys: dict[int, str | None] = {}
+        for source in sources:
+            parsed = github.parse_repo_url(source.url)
+            keys[source.pk] = (
+                f"github_repo:{parsed[0]}/{parsed[1]}".lower() if parsed else None
+            )
+
+        cached = cache.get_many([key for key in keys.values() if key])
+        missing = [
+            (source, key)
+            for source in sources
+            if (key := keys[source.pk]) and key not in cached
+        ]
+
+        if missing:
+            to_cache_ok: dict[str, Any] = {}
+            to_cache_failed: dict[str, Any] = {}
+            try:
+                results = github.get_repositories_details(
+                    github.client_factory(),
+                    [github.parse_repo_url(source.url) for source, _ in missing],
+                )
+            except Exception as e:
+                logger.warning(f"Failed to fetch GitHub repositories for {self}: {e}")
+                results = [None] * len(missing)
+
+            for (_, key), result in zip(missing, results, strict=True):
+                cached[key] = result or GITHUB_REPO_FAILED
+                if result:
+                    to_cache_ok[key] = result
+                else:
+                    to_cache_failed[key] = GITHUB_REPO_FAILED
+            cache.set_many(to_cache_ok, 60 * 60)
+            cache.set_many(to_cache_failed, 60 * 10)
+
         repositories = []
-        for repo in self.repositories.all():
-            cache_key = f"github_repo:{repo.pk}"
-
-            def fetch_repo():
-                return github.get_repository_details(client, repo.url)["repository"]
-
-            repositories.append(cache.get_or_set(cache_key, fetch_repo, 60 * 60))
-
+        for source in sources:
+            data = cached.get(keys[source.pk]) if keys[source.pk] else None
+            repositories.append(
+                {
+                    "source": source,
+                    "data": None if data == GITHUB_REPO_FAILED else data,
+                }
+            )
         return repositories
 
     def get_semester_team(self, semester: Semester):
@@ -978,7 +1023,8 @@ class ProjectRepository(TimestampedModel):
 
     @property
     def short_name(self):
-        return self.url.lower().lstrip("https://github.com/")
+        parsed = github.parse_repo_url(self.url)
+        return f"{parsed[0]}/{parsed[1]}" if parsed else self.url
 
     def __str__(self) -> str:
         return self.url

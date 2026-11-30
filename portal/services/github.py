@@ -4,6 +4,7 @@ from typing import TypedDict
 import requests
 from django.conf import settings
 from gql import Client, gql
+from gql.transport.exceptions import TransportQueryError
 from gql.transport.requests import RequestsHTTPTransport
 
 GITHUB_AUTH_URL = (
@@ -11,7 +12,12 @@ GITHUB_AUTH_URL = (
     f"?client_id={settings.GITHUB_OAUTH_APP_CLIENT_ID}&redirect_uri={settings.GITHUB_OAUTH_APP_REDIRECT_URL}"
 )
 
-GITHUB_REPO_REGEX = re.compile("https://github.com/.+/.+", re.IGNORECASE)
+GITHUB_REPO_URL_REGEX = re.compile(
+    r"^https?://(?:www\.)?github\.com/(?P<owner>[a-z0-9-]+)/(?P<name>[a-z0-9._-]+?)(?:\.git)?/?(?:[/?#].*)?$",
+    re.IGNORECASE,
+)
+
+REQUEST_TIMEOUT_SECONDS = 5
 
 
 class GitHubTokens(TypedDict):
@@ -66,7 +72,7 @@ def get_user_username(client: Client) -> str:
 
 
 def client_factory(token: str = settings.GITHUB_API_TOKEN):
-    """Creates a new GQL client pointing to the Hasura API.
+    """Creates a new GQL client pointing to the GitHub GraphQL API.
     Instead of using one client across the app, one client should be made per request
     to avoid threading errors.
 
@@ -77,35 +83,46 @@ def client_factory(token: str = settings.GITHUB_API_TOKEN):
     transport = RequestsHTTPTransport(
         url="https://api.github.com/graphql",
         verify=True,
-        retries=3,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        retries=1,
         headers={"Authorization": f"bearer {token}"},
     )
     return Client(transport=transport)
 
 
-def get_repository_details(client: Client, repo_url: str):
-    owner, name = repo_url.split("/")[-2:]
-    query = gql(
-        """
-        query RepoDetails($owner: String!, $name: String!) {
-            repository(owner: $owner, name: $name) {
-                owner {
-                    login
-                }
-                name
-                url
-                description
-                forkCount
-                stargazerCount
-                primaryLanguage {
-                    name
-                    color
-                }
-                defaultBranchRef {
-                target {
-                    ... on Commit {
-                    history(first: 5) {
-                        nodes {
+def parse_repo_url(url: str) -> tuple[str, str] | None:
+    """Extracts (owner, name) from a GitHub repository URL, or None if it isn't one.
+
+    Tolerates trailing slashes, a `.git` suffix and deeper paths like `/tree/main`.
+    """
+    match = GITHUB_REPO_URL_REGEX.match(url.strip())
+    if not match:
+        return None
+    return match.group("owner"), match.group("name")
+
+
+def canonical_repo_url(owner: str, name: str) -> str:
+    return f"https://github.com/{owner}/{name}".lower()
+
+
+REPOSITORY_FIELDS = """
+    owner {
+        login
+    }
+    name
+    url
+    description
+    forkCount
+    stargazerCount
+    primaryLanguage {
+        name
+        color
+    }
+    defaultBranchRef {
+        target {
+            ... on Commit {
+                history(first: 5) {
+                    nodes {
                         url
                         author {
                             name
@@ -119,26 +136,48 @@ def get_repository_details(client: Client, repo_url: str):
                         deletions
                         messageHeadline
                         messageBody
-                        }
                     }
-                    }
-                }
-                }
-                readme: object(expression: "main:README.md") {
-                ... on Blob {
-                    text
-                }
-                }
-                license: object(expression: "main:LICENSE") {
-                ... on Blob {
-                    text
-                }
                 }
             }
         }
-        """
-    )
-    query.variable_values = {"owner": owner, "name": name}
+    }
+"""
 
-    result = client.execute(query)
-    return result
+
+def get_repositories_details(
+    client: Client, repos: list[tuple[str, str]]
+) -> list[dict | None]:
+    """Fetches details and recent commits for several repositories in one request.
+
+    Returns one entry per input repo, in order: the repository data, or None if
+    GitHub couldn't resolve it (renamed, private, deleted).
+    Raises gql/requests exceptions if the request as a whole fails.
+    """
+    if not repos:
+        return []
+
+    variable_defs = []
+    selections = []
+    variables = {}
+    for i, (owner, name) in enumerate(repos):
+        variable_defs.append(f"$owner{i}: String!, $name{i}: String!")
+        selections.append(
+            f"r{i}: repository(owner: $owner{i}, name: $name{i}) {{ {REPOSITORY_FIELDS} }}"
+        )
+        variables[f"owner{i}"] = owner
+        variables[f"name{i}"] = name
+
+    query = gql(
+        f"query RepoDetails({', '.join(variable_defs)}) {{ {' '.join(selections)} }}"
+    )
+    query.variable_values = variables
+
+    try:
+        data = client.execute(query)
+    except TransportQueryError as e:
+        # GitHub returns partial data with errors for repos it can't resolve.
+        if e.data is None:
+            raise
+        data = e.data
+
+    return [data.get(f"r{i}") for i in range(len(repos))]

@@ -17,10 +17,12 @@
     <link rel="preload" href="{% static 'portal/fonts/ibm-plex-sans-latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{% static 'portal/fonts/ibm-plex-sans-latin-600-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{% static 'portal/css/rcos.css' %}">
+    {# htmx 2.0.11, vendored from https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js #}
+    <script src="{% static 'portal/js/htmx.min.js' %}" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.0/css/all.min.css" integrity="sha512-9xKTRVabjVeZmc+GUW8GgSmcREDunMM+Dt/GrzchfN8tkwHizc5RP4Ok/MXFFy5rIjJjzhndFScTceq5e6GvVQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 </head>
 
-<body class="has-navbar-fixed-top">
+<body class="has-navbar-fixed-top" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <a class="skip-link" href="#main">Skip to content</a>
     {% include "portal/includes/navbar.html" %}
     

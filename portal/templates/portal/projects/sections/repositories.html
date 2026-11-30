@@ -1,0 +1,10 @@
+{% for item in repositories %}
+    {% if item.data %}
+        {% include "./repository.html" with repository=item.data %}
+    {% else %}
+    <div class="box">
+        <h3 class="title is-5"><a href="{{ item.source.url }}" target="_blank" rel="noopener">{{ item.source.short_name }}</a></h3>
+        <p class="has-text-weak">Couldn't load this repository from GitHub. It may have been renamed, made private or deleted, or GitHub may be unavailable. Try again in a few minutes.</p>
+    </div>
+    {% endif %}
+{% endfor %}

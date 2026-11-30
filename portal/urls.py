@@ -43,6 +43,7 @@ from .views.projects import (
     modify_project_team,
     project_detail,
     project_lead_index,
+    project_repositories,
 )
 from .views.users import UserIndexView, enroll_user, user_detail
 
@@ -76,6 +77,11 @@ urlpatterns = [
     path("projects/lead/", project_lead_index, name="project_lead_index"),
     path("projects/new/", ProjectCreateView.as_view(), name="new_project"),
     path("projects/<slug:slug>/", project_detail, name="projects_detail"),
+    path(
+        "projects/<slug:slug>/repositories/",
+        project_repositories,
+        name="project_repositories",
+    ),
     path("projects/<slug:slug>/team/", modify_project_team, name="modify_project_team"),
     path("projects/<slug:slug>/edit/", edit_project, name="edit_project"),
     path(

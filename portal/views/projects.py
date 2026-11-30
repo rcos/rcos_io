@@ -217,14 +217,23 @@ def project_detail(request: HttpRequest, slug: str) -> HttpResponse:
     else:
         context["enrollments_by_semester"] = project.get_all_teams()
 
-    # Fetch project repositories
-    try:
-        context["repositories"] = project.get_repositories(github.client_factory())
-    except Exception as e:
-        logger.error(e)
-        context["repositories"] = []
+    # GitHub details are lazy-loaded by project_repositories so they can't slow the page
+    context["repository_links"] = list(project.repositories.all())
 
     return TemplateResponse(request, "portal/projects/detail.html", context)
+
+
+def project_repositories(request: HttpRequest, slug: str) -> HttpResponse:
+    """Renders a project's GitHub repositories and recent commits as a page fragment.
+
+    Loaded by htmx from the project detail page, since it may call the GitHub API.
+    """
+    project: Project = get_object_or_404(Project.objects.approved(), slug=slug)
+    return TemplateResponse(
+        request,
+        "portal/projects/sections/repositories.html",
+        {"repositories": project.get_repositories()},
+    )
 
 
 @login_required
@@ -254,28 +263,28 @@ def edit_project(request: HttpRequest, slug: str) -> HttpResponse:
     if request.method == "POST":
         form = ProjectEditForm(request.POST, instance=project)
 
-        # Attempt to parse repository URLs
-        repository_urls = [
-            url.strip().lower()
-            for url in request.POST.get("repositories", "").split(",")
-        ]
+        # Parse repository URLs, storing them as https://github.com/<owner>/<name>
+        repository_urls = []
+        for url in request.POST.get("repositories", "").split(","):
+            url = url.strip()
+            if not url:
+                continue
+            parsed = github.parse_repo_url(url)
+            if parsed:
+                repository_urls.append(github.canonical_repo_url(*parsed))
+            else:
+                messages.warning(
+                    request, f"'{url}' isn't a GitHub repository URL, ignoring!"
+                )
+
         ProjectRepository.objects.filter(project=project).exclude(
             url__in=repository_urls
         ).delete()
-        for url in repository_urls:
-            if url:
-                # Check if valid GitHub repository URL
-                if github.GITHUB_REPO_REGEX.match(url):
-                    try:
-                        ProjectRepository.objects.get_or_create(
-                            url=url, project=project
-                        )
-                    except Exception:
-                        messages.warning(request, f"Couldn't add repository '{url}'")
-                else:
-                    messages.warning(
-                        request, "Invalid GitHub repository url, ignoring!"
-                    )
+        for url in dict.fromkeys(repository_urls):
+            try:
+                ProjectRepository.objects.get_or_create(url=url, project=project)
+            except Exception:
+                messages.warning(request, f"Couldn't add repository '{url}'")
 
         if form.is_valid():
             messages.success(request, f"{project.name} was updated.")
