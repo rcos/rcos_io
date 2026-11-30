@@ -53,7 +53,7 @@ Then set `READONLY_PGUSER` and `READONLY_PGPASSWORD` on the app (and Celery) ser
 
 ## Deploying to Production
 
-1. `git push origin main:production`
+Railway deploys `main` to production automatically. Every push or merge to `main` goes live, so only merge changes that are ready to ship.
 
 ## Updating Dependencies
 

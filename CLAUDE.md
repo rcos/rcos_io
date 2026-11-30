@@ -19,7 +19,7 @@ Dependencies are managed with **uv**. Always run Django via `uv run ./manage.py 
 - Tests use Django's test runner: `uv run ./manage.py test` (note: `portal/tests.py` is currently empty — there is effectively no test suite yet)
 - Regenerate fixtures: `uv run python portal/fixtures/generate.py > portal/fixtures/data.json` (uses Faker)
 
-Deploy to production: `git push origin main:production`.
+Deploy: **every push/merge to `main` deploys to production** (Railway auto-deploy). Treat `main` as live.
 
 ## Auth & login flow
 
