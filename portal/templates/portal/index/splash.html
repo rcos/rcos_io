@@ -1,9 +1,15 @@
+{% load humanize %}
 <div class="hero is-primary splash">
     <div class="hero-body">
         <div class="container">
             <h1 class="title is-1" id="hero-title">Rensselaer Center for Open Source<span id="hero-title-ext" class="is-italic"></span><span class="has-text-weight-bold" id="hero-title-cursor" aria-hidden="true">_</span></h1>
-            <h2 class="subtitle">A community of motivated students at Rensselaer Polytechnic Institute who develop open
-                source projects under the guidance of experienced instructors and student mentors.</h2>
+            <p class="subtitle">A community of motivated students at Rensselaer Polytechnic Institute who develop open
+                source projects under the guidance of experienced instructors and student mentors.</p>
+            <div class="buttons mt-5">
+                <a class="button is-white" href="{% url 'magiclink:login' %}">Log in</a>
+                <a class="button is-white is-outlined" href="{% url 'projects_index' %}{% if active_semester %}?semester={{ active_semester.pk }}{% endif %}">Browse Projects</a>
+                <a class="button is-ghost has-text-white" href="https://handbook.rcos.io/" target="_blank" rel="noopener">How to join <span class="icon is-small ml-1"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a>
+            </div>
         </div>
     </div>
 </div>
@@ -15,27 +21,21 @@
                 <div class="level-item has-text-centered">
                     <div>
                         <p class="heading">Semesters</p>
-                        <p class="title">{{ semesters|length }}+</p>
+                        <p class="title">{{ semesters|length|intcomma }}</p>
                     </div>
                 </div>
                 <div class="level-item has-text-centered">
                     <div>
-                        <p class="heading">Enrollments</p>
-                        <p class="title">{{ enrollment_count }}+</p>
+                        <p class="heading">Student enrollments</p>
+                        <p class="title">{{ enrollment_count|intcomma }}</p>
                     </div>
                 </div>
                 <div class="level-item has-text-centered">
                     <div>
                         <p class="heading">Projects</p>
-                        <p class="title">{{ project_count }}+</p>
+                        <p class="title">{{ project_count|intcomma }}</p>
                     </div>
                 </div>
-                <!-- <div class="level-item has-text-centered">
-                    <div>
-                        <p class="heading">Open Source Contributions</p>
-                        <p class="title">50k+</p>
-                    </div>
-                </div> -->
             </nav>
         </div>
     </div>
@@ -108,25 +108,25 @@
 {% if active_semester %}
 <section class="section">
     <div class="container">
-        <div class="columns">
-            <div class="is-offset-2 column is-4 has-text-centered">
-                <h2 class="title is-4 mb-2">Current Leadership</h2>
+        <div class="columns is-centered">
+            <div class="column is-4 has-text-centered">
+                <h2 class="title is-5 mb-2">Current leadership</h2>
                 <ul>
                     {% for enrollment in active_semester_admins %}
                     <li><a href="{{ enrollment.user.get_absolute_url }}">{{ enrollment.user }}</a></li>
                     {% empty %}
-                    <li class="has-text-weak">TBD</li>
+                    <li class="has-text-weak">To be announced</li>
                     {% endfor %}
                 </ul>
             </div>
 
             <div class="column is-4 has-text-centered">
-                <h2 class="title is-4 mb-2">Next Meeting</h2>
+                <h2 class="title is-5 mb-2">Next meeting</h2>
 
                 {% if next_meeting %}
                 <a href="{{ next_meeting.get_absolute_url }}">{{ next_meeting }}</a>
                 {% else %}
-                <span class="has-text-weak">None scheduled.</span>
+                <span class="has-text-weak">None scheduled yet.</span>
                 {% endif %}
             </div>
         </div>

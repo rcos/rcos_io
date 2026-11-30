@@ -1,7 +1,7 @@
 import logging
 import re
 from collections import defaultdict
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from time import sleep
 from typing import Optional
@@ -34,6 +34,10 @@ CHECK_IN_CUTOFF = timedelta(minutes=15)
 CHECK_OUT_OPENS_BEFORE_END = timedelta(minutes=10)
 
 logger = logging.getLogger(__name__)
+
+# Upper bound for how long the semester list and active semester stay cached.
+SEMESTER_CACHE_MAX_AGE = 60 * 60 * 24
+_CACHE_MISS = object()
 
 
 def sync_discord(sender, instance, created, *args, **kwargs):
@@ -129,10 +133,49 @@ class Semester(TimestampedModel):
         return User.rpi.filter(enrollments__semester_id=self.pk).distinct()
 
     @classmethod
+    def get_cached(cls) -> tuple[list["Semester"], Optional["Semester"]]:
+        """Returns `(semesters, active_semester)` from the cache, loading both on a miss.
+
+        The entries expire at the next semester start or end (capped at a day), so the
+        active semester rolls over on the right day without anyone saving a Semester.
+        """
+        semesters = cache.get("semesters")
+        active = cache.get("active_semester", _CACHE_MISS)
+        if semesters is not None and active is not _CACHE_MISS:
+            return semesters, active
+
+        semesters = list(cls.objects.all())
+        now = timezone.now()
+        today = now.date()
+        # Same rule as get_active(): the latest-starting ongoing semester wins.
+        active = max(
+            (s for s in semesters if s.start_date <= today <= s.end_date),
+            key=lambda s: (s.start_date, s.pk),
+            default=None,
+        )
+        boundaries = [
+            day
+            for s in semesters
+            for day in (s.start_date, s.end_date + timedelta(days=1))
+            if day > today
+        ]
+        timeout = SEMESTER_CACHE_MAX_AGE
+        if boundaries:
+            next_boundary = datetime.combine(min(boundaries), datetime.min.time(), UTC)
+            seconds = int((next_boundary - now).total_seconds())
+            timeout = max(60, min(SEMESTER_CACHE_MAX_AGE, seconds))
+        cache.set_many({"semesters": semesters, "active_semester": active}, timeout)
+        return semesters, active
+
+    @classmethod
     def get_active(cls):
         """Returns the currently ongoing semester or `None` if none exists."""
         now = timezone.now().date()
-        return cls.objects.filter(start_date__lte=now, end_date__gte=now).first()
+        return (
+            cls.objects.filter(start_date__lte=now, end_date__gte=now)
+            .order_by("-start_date", "-pk")
+            .first()
+        )
 
     @classmethod
     def get_next(cls):
@@ -373,7 +416,7 @@ class User(AbstractUser, TimestampedModel):
         # request (e.g. via Meeting.get_user_queryset / get_ongoing), and the
         # result doesn't change over the lifetime of a request.
         if not hasattr(self, "_active_enrollment"):
-            active_semester = cache.get("active_semester")
+            _, active_semester = Semester.get_cached()
             if not active_semester:
                 self._active_enrollment = None
             else:
@@ -482,8 +525,26 @@ class User(AbstractUser, TimestampedModel):
     def get_absolute_url(self):
         return reverse("users_detail", args=[str(self.pk)])
 
+    @property
+    def public_name(self) -> str:
+        """How the portal shows a person: first name, last initial, class year (Aimee M. \u201925).
+
+        `display_name` (with the RCS ID) stays as the Discord nickname format.
+        """
+        parts = []
+        if self.first_name:
+            parts.append(self.first_name)
+        if self.last_name:
+            parts.append(f"{self.last_name[0]}.")
+        if not parts:
+            return self.rcs_id or self.email
+        if self.role == User.RPI and self.graduation_year:
+            # Typographic apostrophe for the elided century
+            parts.append(f"\u2019{str(self.graduation_year)[2:]}")
+        return " ".join(parts)
+
     def __str__(self) -> str:
-        return self.display_name
+        return self.public_name
 
     objects = UserManager()
     rpi = RPIUserManager()
@@ -1469,7 +1530,17 @@ class Meeting(TimestampedModel):
             capture_exception(e)
 
     def __str__(self) -> str:
-        return f"{self.display_name} - {formats.date_format(timezone.localtime(self.starts_at), 'D M j Y @ P')}"
+        starts_at = timezone.localtime(self.starts_at)
+        date_format = (
+            "D, M j" if starts_at.year == timezone.localtime().year else "D, M j, Y"
+        )
+        return " · ".join(
+            [
+                self.display_name,
+                formats.date_format(starts_at, date_format),
+                formats.date_format(starts_at, "P"),
+            ]
+        )
 
     @classmethod
     def get_user_queryset(cls, user):

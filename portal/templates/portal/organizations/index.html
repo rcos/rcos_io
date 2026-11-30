@@ -17,15 +17,18 @@ Organizations | RCOS IO
 <section class="section">
     <div class="container">
         <h1 class="title">Organizations</h1>
-        <h2 class="subtitle">These organizations have pitched projects to the RCOS community and their members have served as project mentors.</h2>
+        <p class="subtitle">These organizations have pitched projects to the RCOS community and their members have served as project mentors.</p>
         <div class="columns is-multiline">
             {% for org in organizations %}
-            <div class="column is-3">
-                <div class="card" title="{{ org }}">
+            <div class="column is-3-desktop is-4-tablet">
+                <div class="card" style="height: 100%">
                     <div class="card-image">
                         <figure class="image is-4by3">
                             <img src="{{ org.logo_url }}" alt="{{ org }} logo">
                         </figure>
+                    </div>
+                    <div class="card-content py-3">
+                        <h2 class="title is-6">{{ org }}</h2>
                     </div>
                     <footer class="card-footer">
                         <a href="{% url 'projects_index' %}?organization={{ org.pk }}" class="card-footer-item">{{ org.projects.count }} Projects</a>
@@ -36,6 +39,9 @@ Organizations | RCOS IO
                 </div>
             </div>
             {% empty %}
+            <div class="column">
+                <p class="has-text-weak">No organizations have joined RCOS yet. Companies and groups that pitch projects or mentor teams will be listed here.</p>
+            </div>
             {% endfor %}
         </div>
     </div>

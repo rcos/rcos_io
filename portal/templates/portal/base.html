@@ -39,7 +39,7 @@
         {% block content %}{% endblock %}
     </main>
     
-    {% include "portal/includes/footer.html" %}
+    {% block footer %}{% include "portal/includes/footer.html" %}{% endblock %}
 
     
     <script>

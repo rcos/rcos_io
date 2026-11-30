@@ -2,14 +2,12 @@
 
 from typing import Any
 
-from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect
 from django.template.response import TemplateResponse
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse_lazy
 from django.views.generic.edit import CreateView
 
 from portal.checks import CheckUserCanApplyAsMentor
@@ -17,6 +15,7 @@ from portal.forms import MentorApplicationForm
 
 from ..models import ProjectTag, Semester
 from . import (
+    render_check_failure,
     target_semester_context,
 )
 
@@ -70,12 +69,9 @@ class MentorApplicationView(SuccessMessageMixin, LoginRequiredMixin, CreateView)
 
         check = CheckUserCanApplyAsMentor().check(self.request.user, active_semester)
         if not check.passed:
-            messages.error(
-                self.request,
-                "You are not currently eligible to apply to be a Mentor: "
-                f"{check.fail_reason}",
+            return render_check_failure(
+                self.request, check, "apply to be a Mentor", "/"
             )
-            return redirect(reverse("users_index"))
 
         return super().get(request, *args, **kwargs)
 
@@ -83,11 +79,9 @@ class MentorApplicationView(SuccessMessageMixin, LoginRequiredMixin, CreateView)
         active_semester = Semester.get_active()
         check = CheckUserCanApplyAsMentor().check(self.request.user, active_semester)
         if not check.passed:
-            messages.error(
-                self.request,
-                f"You are not currently eligible to apply to be a Mentor: {check.fail_reason}",
+            return render_check_failure(
+                self.request, check, "apply to be a Mentor", "/"
             )
-            return redirect(reverse("users_index"))
 
         form.instance.semester = active_semester
         form.instance.user = self.request.user

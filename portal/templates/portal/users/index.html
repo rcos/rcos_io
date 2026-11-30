@@ -17,13 +17,13 @@ Users | RCOS IO
 <section class="section">
     <div class="container">
         <h1 class="title">Users</h1>
-        <h2 class="subtitle">{{ target_semester|default:"All Semesters" }}</h2>
+        <p class="subtitle">{{ target_semester|default:"All Semesters" }}</p>
 
         {% include "./filters.html" %}
 
         <div class="table-container">
-            <table class="table is-fullwidth is-striped is-hoverable">
-                <caption class="has-text-weak">{{ user_rows|length }} results shown of {{ total_count }} total</caption>
+            <table class="table is-fullwidth is-striped is-hoverable is-stacked-mobile">
+                <caption>{{ user_rows|length }} results shown of {{ total_count }} total</caption>
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -31,7 +31,8 @@ Users | RCOS IO
                         <th>Project</th>
                         <th>Credits</th>
                         {% else %}
-                        <th>Active Semesters</th>
+                        <th>Latest project</th>
+                        <th class="has-text-right">Semesters</th>
                         {% endif %}
                     </tr>
                 </thead>
@@ -60,29 +61,34 @@ Users | RCOS IO
                             {% endif %}
                         </td>
                         {% if target_semester %}
-                        <td>
+                        <td data-label="Project">
                             {% if user_row.project %}
                             <a href="{{ user_row.project.get_absolute_url }}{% target_semester_query %}">
                                 {{ user_row.project }}
                             </a>
                             {% if target_semester %}
                             {% if user_row.enrollment.is_project_lead %}
-                            <span class="tag is-light">Lead</span>
+                            <span class="tag">Lead</span>
                             {% endif %}
                             {% endif %}
                             {% else %}
                             <span class="has-text-weak">-</span>
                             {% endif %}
                         </td>
-                        <td>{{ user_row.enrollment.credits }}</td>
+                        <td data-label="Credits">{{ user_row.enrollment.credits|default:"-" }}</td>
                         {% else %}
-                        <td>
-                            {% for enrollment in user_row.enrollments %}
-                            <a class="is-block" href="{{ enrollment.get_absolute_url }}">{{ enrollment.semester }} ({{ enrollment.project }})</a>
-                            {% empty %}
-                            -
-                            {% endfor %}
+                        <td data-label="Latest project">
+                            {% with latest=user_row.latest_enrollment %}
+                            {% if latest %}
+                            <a href="{{ latest.project.get_absolute_url }}?semester={{ latest.semester_id }}">{{ latest.project }}</a>
+                            {% if latest.is_project_lead %}<span class="tag">Lead</span>{% endif %}
+                            <span class="help mt-0">{{ latest.semester }}</span>
+                            {% else %}
+                            <span class="has-text-weak">-</span>
+                            {% endif %}
+                            {% endwith %}
                         </td>
+                        <td class="has-text-right-tablet" data-label="Semesters">{{ user_row.enrollments|length }}</td>
                         {% endif %}
                     </tr>
                     {% endfor %}
@@ -92,7 +98,7 @@ Users | RCOS IO
 
         {% if user_rows|length == 0 %}
         <p class="has-text-centered has-text-weak">
-            No users found.
+            No users match{% if search %} “{{ search }}”{% endif %}. Try another name, RCS ID or project.
         </p>
         {% endif %}
 

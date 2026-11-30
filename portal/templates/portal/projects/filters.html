@@ -32,19 +32,6 @@
                 </button>
             </p>
 
-            <p class="control">
-                {% if user.is_authenticated %}
-                    <a
-                        class="button is-primary"
-                        {% if can_create_project_check.passed %}
-                        href="{% url 'project_lead_index' %}"
-                        {% else %}
-                        disabled
-                        title="{{ can_create_project_check.fail_reason }} {{ can_create_project_check.fix }}"
-                        {% endif %}
-                    >Lead Project</a>
-                {% endif %}
-            </p>
         </div>
     </form>
 </nav>

@@ -335,6 +335,12 @@ a:not(.button):not(.navbar-item):not(.dropdown-item):not(.pagination-link):not(.
   font-size: clamp(2rem, 5vw, 3.25rem);
   letter-spacing: -0.02em;
   max-width: 22ch;
+  // The title types extra words in and out; reserve room so the page doesn't jump.
+  min-height: 2.4em;
+
+  @media screen and (max-width: 768px) {
+    min-height: 3.6em;
+  }
 }
 
 .hero.splash .subtitle {
@@ -380,6 +386,246 @@ a:not(.button):not(.navbar-item):not(.dropdown-item):not(.pagination-link):not(.
   border-radius: 9999px;
   vertical-align: baseline;
   box-shadow: 0 0 0 1px var(--bulma-border-weak);
+}
+
+// ---------------------------------------------------------------------------
+// Page title row: title + subtitle on the left, the page's main action on the right.
+// ---------------------------------------------------------------------------
+
+.page-title-row,
+.band-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.band-title-row {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.page-title-actions {
+  max-width: 22rem;
+
+  @media screen and (min-width: 769px) {
+    text-align: right;
+  }
+}
+
+// Why an action is unavailable, under its disabled button.
+.check-notice {
+  margin-top: 0.5rem;
+  color: var(--bulma-text-weak);
+}
+
+.semester-select-form {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+// "Add member" disclosure in the team band
+.add-member {
+  position: relative;
+
+  > summary {
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  &[open] > summary {
+    background: var(--bulma-scheme-main-ter);
+  }
+}
+
+.add-member-form {
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  width: min(22rem, calc(100vw - 3rem));
+  margin-top: 0.5rem;
+  padding: 1rem;
+  background: var(--bulma-scheme-main);
+  border-radius: var(--bulma-radius-large);
+  box-shadow: 0 8px 24px hsla(var(--bulma-scheme-h), 20%, 10%, 0.16), 0 0 0 1px var(--bulma-border-weak);
+}
+
+// Read-only facts shown as text, not disabled inputs
+.readonly-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+
+  dd {
+    color: var(--bulma-text-strong);
+  }
+}
+
+// Connected accounts on the profile
+.account-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--bulma-border-weak);
+
+  .account-row-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .buttons {
+    margin-bottom: 0;
+    flex-wrap: nowrap;
+
+    .button {
+      margin-bottom: 0;
+    }
+  }
+}
+
+// Dashboard checklist
+.next-steps {
+  list-style: none;
+  margin: 0;
+}
+
+.next-step {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+
+  .next-step-marker {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: 0.0625rem;
+    border-radius: 9999px;
+    border: 1px solid var(--bulma-border);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--bulma-text-weak);
+  }
+
+  .next-step-label {
+    color: var(--bulma-text);
+  }
+
+  .help {
+    margin-top: 0;
+  }
+
+  &.is-done {
+    .next-step-marker {
+      border-color: transparent;
+      background: var(--bulma-success-light);
+      color: var(--bulma-success-light-invert);
+    }
+
+    .next-step-label {
+      color: var(--bulma-text-weak);
+      text-decoration: line-through;
+    }
+  }
+
+  &.is-current {
+    .next-step-marker {
+      border-color: var(--bulma-primary);
+      background: var(--bulma-primary);
+      color: var(--bulma-primary-invert);
+    }
+
+    .next-step-label {
+      font-weight: 600;
+      color: var(--bulma-text-strong);
+    }
+  }
+}
+
+// Handbook: the embedded site fills the viewport under the navbar and a slim bar.
+.handbook-bar {
+  padding: 0.5rem 1.5rem;
+  border-bottom: 1px solid var(--bulma-border-weak);
+  background: var(--bulma-scheme-main-bis);
+}
+
+.handbook-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - var(--bulma-navbar-height) - 3rem);
+  border: 0;
+}
+
+// ---------------------------------------------------------------------------
+// Tables that become stacked cards on phones: add .is-stacked-mobile and give each
+// cell after the first a data-label.
+// ---------------------------------------------------------------------------
+
+@media screen and (max-width: 768px) {
+  .table.is-stacked-mobile {
+    thead {
+      display: none;
+    }
+
+    &,
+    tbody,
+    tr,
+    td {
+      display: block;
+      width: 100%;
+    }
+
+    tr {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--bulma-border-weak);
+    }
+
+    td {
+      border: 0;
+      padding: 0.125rem 0;
+    }
+
+    td:first-child {
+      font-weight: 600;
+      padding-bottom: 0.375rem;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--bulma-text-weak);
+    }
+
+    td:empty {
+      display: none;
+    }
+
+    caption {
+      display: block;
+      padding: 0 0 0.75rem;
+    }
+  }
+
+  .table-container:has(.is-stacked-mobile) {
+    overflow-x: visible;
+  }
 }
 
 // ---------------------------------------------------------------------------

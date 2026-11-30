@@ -13,15 +13,16 @@ Handbook | RCOS IO
 {% endblock %}
 
 {% block content %}
-<style>
-html {
-  overflow-y: hidden;
-}
-
-.handbook {
-  height: calc(100vh - 14rem - 1em);
-  width: 100%;
-}
-</style>
-<iframe src="https://handbook.rcos.io/#{{ initial_route|default:'' }}" class="handbook" frameborder="0"></iframe>
+<div class="handbook-bar">
+    <div class="container is-flex is-align-items-center is-justify-content-space-between">
+        <h1 class="title is-6 mb-0">RCOS Handbook</h1>
+        <a class="button is-small" href="https://handbook.rcos.io/#{{ initial_route|default:'' }}" target="_blank" rel="noopener">
+            <span>Open in new tab</span>
+            <span class="icon is-small"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span>
+        </a>
+    </div>
+</div>
+<iframe src="https://handbook.rcos.io/#{{ initial_route|default:'' }}" class="handbook-frame" title="RCOS Handbook"></iframe>
 {% endblock %}
+
+{% block footer %}{% endblock %}

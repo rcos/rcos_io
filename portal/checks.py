@@ -3,20 +3,31 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.urls import reverse
 from django.utils import timezone
 
 from portal.models import Enrollment, MentorApplication, Project, Semester, User
 
 
 class FailedCheck(Exception):
-    """A failed check with a reason and possible fix."""
+    """A failed check with a reason, a possible fix, and where to go to fix it."""
 
     reason: str
     fix: str | None
+    fix_url: str | None
+    fix_label: str | None
 
-    def __init__(self, reason: str, fix: str | None = None) -> None:
+    def __init__(
+        self,
+        reason: str,
+        fix: str | None = None,
+        fix_url: str | None = None,
+        fix_label: str | None = None,
+    ) -> None:
         self.reason = reason
         self.fix = fix
+        self.fix_url = fix_url
+        self.fix_label = fix_label
         super().__init__(reason)
 
 
@@ -27,6 +38,10 @@ class CheckResult:
     passed: bool
     fail_reason: str = ""
     fix: str = ""
+    fix_url: str = ""
+    """Where the user can fix this, if anywhere (e.g. the profile page)."""
+    fix_label: str = ""
+    """Button text for `fix_url`."""
 
     def __bool__(self):
         return self.passed
@@ -48,6 +63,12 @@ class Check:
     fix: str | None = None
     """The way for the user to pass this check (if applicable)."""
 
+    fix_url_name: str | None = None
+    """URL name of the page where the user can fix this (if applicable)."""
+
+    fix_label: str | None = None
+    """Button text for that page, e.g. "Complete your profile"."""
+
     def run(
         self,
         user: User,
@@ -58,7 +79,12 @@ class Check:
             dep.run(user, semester, project)
 
     def fail(self, fail_reason: str | None = None, fix: str | None = None):
-        raise FailedCheck(fail_reason or self.fail_reason, fix)
+        raise FailedCheck(
+            fail_reason or self.fail_reason,
+            fix if fix is not None else self.fix,
+            reverse(self.fix_url_name) if self.fix_url_name else None,
+            self.fix_label,
+        )
 
     def check(
         self,
@@ -70,7 +96,13 @@ class Check:
             self.run(user, semester, project)
             return CheckResult(passed=True, fail_reason="", fix="")
         except FailedCheck as e:
-            return CheckResult(passed=False, fail_reason=e.reason, fix=e.fix or "")
+            return CheckResult(
+                passed=False,
+                fail_reason=e.reason,
+                fix=e.fix or "",
+                fix_url=e.fix_url or "",
+                fix_label=e.fix_label or "",
+            )
 
     def passes(self, user: User, semester: Semester | None, project: Project | None):
         try:
@@ -82,7 +114,9 @@ class Check:
 
 class CheckUserAuthenticated(Check):
     fail_reason = "You are not logged in."
-    fix = "Login!"
+    fix = "Log in to continue."
+    fix_url_name = "magiclink:login"
+    fix_label = "Log in"
 
     def run(
         self,
@@ -131,6 +165,8 @@ class CheckUserSetup(Check):
     dependencies = [CheckUserApproved()]
     fail_reason = "You have not completed your profile."
     fix = "On the profile page, fill out your details and link your GitHub and Discord accounts."
+    fix_url_name = "profile"
+    fix_label = "Complete your profile"
 
     def run(self, user: User, semester: Semester | None, project: Project | None):
         super().run(user, semester, project)
@@ -146,7 +182,13 @@ class CheckUserSetup(Check):
         if len(missing) > 0:
             self.fail(
                 self.fail_reason,
-                "On the profile page, enter your " + ", ".join(missing) + ".",
+                "Add your "
+                + (
+                    missing[0]
+                    if len(missing) == 1
+                    else ", ".join(missing[:-1]) + " and " + missing[-1]
+                )
+                + " on your profile.",
             )
 
 

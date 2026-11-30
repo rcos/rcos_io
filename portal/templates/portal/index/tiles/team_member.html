@@ -1,36 +1,30 @@
-<h4 class="is-size-4 has-text-weak">Your Project</h4>
-<h2 class="is-size-2 has-text-weight-medium">{{ enrollment.project }}</h2>
+<p class="heading">Your project</p>
+<h2 class="title is-3 mb-4">{{ enrollment.project }}</h2>
 
-<div class="block">
-    <h4 class="subtitle my-2">Your Team</h4>
-    <table class="is-fullwidth table">
-        <tbody>
-            {% for enrollment in project_team_enrollments %}
-            <tr>
-                <td>
-                    <a href="{{ enrollment.get_absolute_url }}">{{ enrollment.user }}</a>
-                    {% if enrollment.is_project_lead %}
-                    <span class="tag">Lead</span>
-                    {% endif %}
-                </td>
-                <td>{{ enrollment.credits}} credits</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<h3 class="title is-6 mb-2">Team</h3>
+<table class="table is-fullwidth mb-5">
+    <tbody>
+        {% for team_enrollment in project_team_enrollments %}
+        <tr>
+            <td>
+                <a href="{{ team_enrollment.get_absolute_url }}">{{ team_enrollment.user }}</a>
+                {% if team_enrollment.is_project_lead %}<span class="tag">Lead</span>{% endif %}
+            </td>
+            <td class="has-text-right has-text-weak">{{ team_enrollment.credits }} credits</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h3 class="title is-6 mb-2">Repositories</h3>
+<ul class="mb-5">
+    {% for repo in enrollment.project.repositories.all %}
+    <li><span class="icon"><i class="fa-brands fa-github" aria-hidden="true"></i></span><a href="{{ repo.url }}" target="_blank" rel="noopener">{{ repo.short_name }}</a></li>
+    {% empty %}
+    <li class="has-text-weak">No repositories listed yet. Your project lead can add them on the project page.</li>
+    {% endfor %}
+</ul>
+
+<div class="buttons mt-auto">
+    <a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-primary">View Project Page</a>
 </div>
-
-<div class="block">
-    <h4 class="subtitle mb-2">Your Repositories</h4>
-    <table class="is-fullwidth table">
-        <tbody>
-            {% for repo in enrollment.project.repositories.all %}
-            <tr>
-                <td><i class="fa-brands fa-github"></i> <a href="{{ repo.url }}" target="_blank">{{ repo.short_name }}</a></td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-primary">View Project Page</a>

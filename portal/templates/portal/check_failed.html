@@ -1,0 +1,21 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Can't {{ action }} yet | RCOS IO{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="container">
+        <div class="box check-failed">
+            <h1 class="title is-4">You can't {{ action }} yet</h1>
+            <p class="mb-2"><strong>{{ check.fail_reason }}</strong></p>
+            {% if check.fix %}<p class="has-text-weak">{{ check.fix }}</p>{% endif %}
+            <div class="buttons mt-5">
+                {% if check.fix_url %}
+                <a class="button is-primary" href="{{ check.fix_url }}">{{ check.fix_label|default:"Fix this" }}</a>
+                {% endif %}
+                <a class="button" href="{{ back_url|default:'/' }}">Go back</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

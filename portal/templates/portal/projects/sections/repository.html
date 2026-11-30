@@ -1,10 +1,10 @@
 {% load humanize %}
 {% load portal_extras %}
 <div class="box">
-    <h1 class="title is-4"><a href="{{ repository.url }}" target="_blank">{{ repository.owner.login }}/{{ repository.name }}</a>
+    <h3 class="title is-5"><a href="{{ repository.url }}" target="_blank" rel="noopener">{{ repository.owner.login }}/{{ repository.name }}</a>
         <span class="tag"><span class="color-dot" style="background-color: {{ repository.primaryLanguage.color }}" aria-hidden="true"></span>{{ repository.primaryLanguage.name }}</span>
         <span class="tag is-warning">{{ repository.stargazerCount }} stars</span>
-    </h1>
+    </h3>
 
 
     <div>
@@ -18,7 +18,7 @@
             <div class="media-content">
                 <div class="content">
                     <p>
-                        <strong><a href="{{ commit.url }}" target="_blank">{{ commit.messageHeadline }}</a></strong> <small>@{{ commit.author.user.login }}</small>
+                        <strong><a href="{{ commit.url }}" target="_blank" rel="noopener">{{ commit.messageHeadline }}</a></strong> <small>@{{ commit.author.user.login }}</small>
                         <br>
                         {{ commit.messageBody }}
                     </p>

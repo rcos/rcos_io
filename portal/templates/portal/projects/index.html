@@ -17,25 +17,39 @@ Projects | RCOS IO
 {% block content %}
 <section class="section">
     <div class="container">
-        <h1 class="title">Projects</h1>
-        <h2 class="subtitle">{{ target_semester|default:"All Semesters" }}</h2>
+        <div class="page-title-row">
+            <div>
+                <h1 class="title">Projects</h1>
+                <p class="subtitle">{{ target_semester|default:"All Semesters" }}</p>
+            </div>
+            {% if user.is_authenticated %}
+            <div class="page-title-actions">
+                {% if can_create_project_check.passed %}
+                <a class="button is-primary" href="{% url 'project_lead_index' %}">Lead a Project</a>
+                {% else %}
+                <button class="button is-primary" type="button" disabled aria-describedby="lead-project-reason">Lead a Project</button>
+                {% include "portal/includes/check_notice.html" with check=can_create_project_check id="lead-project-reason" %}
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
 
         {% include "./filters.html" %}
 
         <div class="table-container">
-            <table class="table is-fullwidth is-striped is-hoverable">
-                <caption class="has-text-weak">{{ projects_rows|length }} results shown of {{ total_count }} total</caption>
+            <table class="table is-fullwidth is-striped is-hoverable is-stacked-mobile">
+                <caption>{{ projects_rows|length }} results shown of {{ total_count }} total</caption>
                 <thead>
                     <tr>
                         <th>Name</th>
                         <th>Tags</th>
                         {% if target_semester %}
                         <th>Lead</th>
-                        <th>Team Size</th>
-                        <th>🔗</th>
+                        <th class="has-text-right">Team size</th>
+                        <th>Pitch</th>
                         {% else %}
                         <th>Owner</th>
-                        <th>Active Semesters</th>
+                        <th>Semesters</th>
                         {% endif %}
                     </tr>
                 </thead>
@@ -49,7 +63,7 @@ Projects | RCOS IO
                                 >{{ project_data.project }}</a
                             >
                             {% if project_data.project.organization %}
-                            <span class="tag is-light">{{ project_data.project.organization }}</span>
+                            <span class="tag">{{ project_data.project.organization }}</span>
                             {% endif %}
                             {% if target_semester and target_semester.is_active and project_data.project.is_seeking_members %}
                             <span
@@ -59,7 +73,7 @@ Projects | RCOS IO
                             >
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="Tags">
                             {% for project_tag in project_data.project.tags.all %}
                                 <a href="{{ request.path }}?{{ querystring }}&search={{ project_tag|urlencode }}">
                                     <span class="tag">{{ project_tag }}</span>
@@ -67,7 +81,7 @@ Projects | RCOS IO
                             {% endfor %}
                         </td>
                         {% if target_semester %}
-                        <td>
+                        <td data-label="Lead">
                             {% for project_lead_enrollment in project_data.leads %}
                             <a href="{{ project_lead_enrollment.get_absolute_url }}">
                                 {% if not project_lead_enrollment.user.is_name_public and not request.user.is_authenticated %}
@@ -81,18 +95,20 @@ Projects | RCOS IO
                             {% endfor %}
                             
                         </td>
-                        <td>{{ project_data.enrollments }}</td>
-                        <td>
+                        <td class="has-text-right-tablet" data-label="Team size">{{ project_data.enrollments }}</td>
+                        <td data-label="Pitch">
                             {% if project_data.pitch %}
-                            <a target="_blank" href="{{ project_data.pitch.url }}">Pitch</a>
+                            <a target="_blank" rel="noopener" href="{{ project_data.pitch.url }}">Slides</a>
                             {% endif %}
                         </td>
                         {% else %}
-                        <td><a href="{{ project_data.project.owner.get_absolute_url }}">{{ project_data.project.owner|default:"-" }}</a></td>
-                        <td>
+                        <td data-label="Owner"><a href="{{ project_data.project.owner.get_absolute_url }}">{{ project_data.project.owner|default:"-" }}</a></td>
+                        <td data-label="Semesters">
+                            <div class="tags">
                             {% for semester in project_data.active_semesters %}
-                            <a class="is-block" href="{{ project_data.project.get_absolute_url }}?semester={{ semester.id }}">{{ semester }}</a>
+                            <a class="tag" href="{{ project_data.project.get_absolute_url }}?semester={{ semester.id }}">{{ semester }}</a>
                             {% endfor %}
+                            </div>
                         </td>
                         {% endif%}
                     </tr>
@@ -104,7 +120,7 @@ Projects | RCOS IO
 
         {% if projects_rows|length == 0 %}
         <p class="has-text-centered has-text-weak">
-            No projects found.
+            No projects match{% if search %} “{{ search }}”{% endif %}{% if target_semester %} in {{ target_semester }}{% endif %}. Try a different search or semester.
         </p>
         {% endif %}
 

@@ -1,40 +1,30 @@
 {% load portal_extras %}
-<h4 class="is-size-4 has-text-weak">Your Project</h4>
-<h2 class="is-size-2 has-text-weight-medium">{{ enrollment.project }}</h2>
-    
-<div class="content">
-    <p>Your project was approved to participate in RCOS {{ active_semester }}! Now you can build your team.</p>
-    <p>
-        If you would like to promote your project to all of RCOS in order to get interested team members, submit a project pitch
-        below.
-    </p>
-
-    <p>If you rather form a team by reaching out to students yourself, do not submit a project pitch.</p>
-</div>
 {% project_documents enrollment.project active_semester as project_docs %}
+<p class="heading">Your project · Lead</p>
+<h2 class="title is-3 mb-3">{{ enrollment.project }}</h2>
+<p class="mb-4">
+    Approved for {{ active_semester }}. Build your team by recruiting directly, or pitch the project to all of RCOS.
+    {% if project_docs.pitch %}<a href="{{ project_docs.pitch.url }}" target="_blank" rel="noopener">View your pitch</a>{% endif %}
+</p>
 
-{% if project_docs.pitch %}
-<a href="{{ project_docs.pitch.url }}" target="_blank" class="button mb-2">View Project Pitch</a>
-{% else %}
-<a href="{% url 'projects_add_pitch' enrollment.project.slug %}" class="button mb-2">Submit Project Pitch</a>
-{% endif %}
-
-<hr>
-
-<table class="table mb-4">
+<h3 class="title is-6 mb-2">Team</h3>
+<table class="table is-fullwidth mb-5">
     <tbody>
-        {% for enrollment in project_team_enrollments %}
+        {% for team_enrollment in project_team_enrollments %}
         <tr>
             <td>
-                <a href="{{ enrollment.get_absolute_url }}">{{ enrollment.user }}</a>
-                {% if enrollment.is_project_lead %}
-                <span class="tag">Lead</span>
-                {% endif %}
+                <a href="{{ team_enrollment.get_absolute_url }}">{{ team_enrollment.user }}</a>
+                {% if team_enrollment.is_project_lead %}<span class="tag">Lead</span>{% endif %}
             </td>
-            <td>{{ enrollment.credits}} credits</td>
+            <td class="has-text-right has-text-weak">{{ team_enrollment.credits }} credits</td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
 
-<a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-primary">Manage Team</a>
+<div class="buttons mt-auto">
+    <a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-primary">Manage Team</a>
+    {% if not project_docs.pitch %}
+    <a href="{% url 'projects_add_pitch' enrollment.project.slug %}" class="button">Pitch Project</a>
+    {% endif %}
+</div>

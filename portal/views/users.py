@@ -75,7 +75,16 @@ class UserIndexView(
                     user_row["enrollment"].project if user_row["enrollment"] else None
                 )
             else:
-                user_row["enrollments"] = enrollments_by_user.get(user.pk, [])
+                # Newest semester first (IDs are YYYYMM)
+                user_enrollments = sorted(
+                    enrollments_by_user.get(user.pk, []),
+                    key=lambda e: e.semester_id,
+                    reverse=True,
+                )
+                user_row["enrollments"] = user_enrollments
+                user_row["latest_enrollment"] = next(
+                    (e for e in user_enrollments if e.project_id is not None), None
+                )
 
             user_rows.append(user_row)
 

@@ -1,85 +1,93 @@
 {% extends "portal/base.html" %}
 {% load crispy_forms_tags %}
 
+{% block title %}Your Profile | RCOS IO{% endblock %}
+
 {% block content %}
+<section class="hero page-header">
+    <div class="hero-body">
+        <div class="container">
+            <h1 class="title is-1">Your Profile</h1>
+            <p class="subtitle">How you appear to other RCOS members</p>
+        </div>
+    </div>
+</section>
+
 <section class="section">
     <div class="container">
-        <h1 class="title">Your Profile</h1>
-
-        <div class="columns">
+        <div class="columns is-variable is-6">
             <div class="column">
-                <div class="columns">
-                    <div class="column">
-                        <div class="field ">
-                            <label class="label">Email</label>
-                            <div class="control">
-                                <input type="text" class="input" value="{{ request.user.email }}" readonly disabled>
-                            </div>
-                        </div>
+                <dl class="readonly-fields mb-5">
+                    <div>
+                        <dt class="label">Email</dt>
+                        <dd>{{ request.user.email }}</dd>
                     </div>
                     {% if user.role == "rpi" %}
-                    <div class="column">
-                        <div class="field">
-                            <label class="label">RCS ID</label>
-                            <div class="control">
-                                <input type="text" class="input" value="{{ request.user.rcs_id }}" readonly disabled>
-                            </div>
-                        </div>
+                    <div>
+                        <dt class="label">RCS ID</dt>
+                        <dd>{{ request.user.rcs_id|default:"-" }}</dd>
                     </div>
                     {% endif %}
-                </div>
-        
+                </dl>
+
                 <form method="post">
                     {% csrf_token %}
-        
                     {{ form|crispy }}
-        
-                    <button type="submit" class="button is-primary">Update Profile</button> <a href="{% url 'users_detail' request.user.pk %}" class="button">View Public Profile</a>
+                    <div class="buttons mt-5">
+                        <button type="submit" class="button is-primary">Update Profile</button>
+                        <a href="{% url 'users_detail' request.user.pk %}" class="button">View Public Profile</a>
+                    </div>
                 </form>
             </div>
-            <div class="column is-4">
 
-                <div class="notification {% if not request.user.discord_user_id %}is-danger{% endif %}">
-                    <span class="icon-text" style="width: 100%;">
-                        <span class="icon is-large"><i class="fa-brands fa-2x fa-discord"></i></span>
-                        <span class="is-align-self-center">
-                            {% with request.user.discord_user as discord_user %}
-                            {% if discord_user %}
-                            <p class="is-size-5">Linked to <strong>@{{ discord_user.username }}{% if discord_user.discriminator != "0" %}#{{ discord_user.discriminator }}{% endif %}</strong></p>
-                            <small>
-                                <a href="{% url 'unlink_discord' %}">Unlink</a>
-                                /
-                                <a href="{% url 'discord_flow' %}">Switch</a>
-                            </small>
+            <div class="column is-5-desktop">
+                <div class="box">
+                    <h2 class="title is-5 mb-2">Connected accounts</h2>
+                    <p class="help mb-4">Both are required to enroll and to lead a project: Discord adds you to your team's channels, GitHub links your contributions.</p>
+
+                    <ul class="account-list">
+                        {% with request.user.discord_user as discord_user %}
+                        <li class="account-row">
+                            <span class="icon is-medium"><i class="fa-brands fa-discord fa-lg" aria-hidden="true"></i></span>
+                            <div class="account-row-body">
+                                <p class="has-text-weight-semibold">Discord</p>
+                                {% if request.user.discord_user_id %}
+                                <p class="help">Connected as <strong>@{% if discord_user %}{{ discord_user.username }}{% if discord_user.discriminator != "0" %}#{{ discord_user.discriminator }}{% endif %}{% else %}{{ request.user.discord_user_id }}{% endif %}</strong></p>
+                                {% else %}
+                                <p class="help">Not connected</p>
+                                {% endif %}
+                            </div>
+                            {% if request.user.discord_user_id %}
+                            <div class="buttons are-small">
+                                <a class="button" href="{% url 'discord_flow' %}">Switch</a>
+                                <a class="button is-text" href="{% url 'unlink_discord' %}">Disconnect</a>
+                            </div>
                             {% else %}
-                            <a href="{% url 'discord_flow' %}">Link your Discord account</a>
+                            <a class="button is-small is-primary" href="{% url 'discord_flow' %}">Connect</a>
                             {% endif %}
-                            {% endwith %}
-                        </span>
-                    </span>
-                </div>
-                
-                <hr>
-                
-                <div class="notification {% if not request.user.github_username %}is-danger{% endif %}">
-                    <span class="icon-text">
-                        <span class="icon is-large"><i class="fa-brands fa-2x fa-github"></i></span>
-                        <span class="is-align-self-center">
+                        </li>
+                        {% endwith %}
+
+                        <li class="account-row">
+                            <span class="icon is-medium"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i></span>
+                            <div class="account-row-body">
+                                <p class="has-text-weight-semibold">GitHub</p>
+                                {% if request.user.github_username %}
+                                <p class="help">Connected as <a class="has-text-weight-semibold" href="https://github.com/{{ request.user.github_username }}" target="_blank" rel="noopener">@{{ request.user.github_username }}</a></p>
+                                {% else %}
+                                <p class="help">Not connected</p>
+                                {% endif %}
+                            </div>
                             {% if request.user.github_username %}
-                            <p class="is-size-5">
-                                Linked to 
-                                <a class="has-text-weight-bold" href="https://github.com/{{ request.user.github_username }}" target="_blank">@{{ request.user.github_username }}</a>
-                            </p>
-                            <small>
-                                <a href="{% url 'unlink_github' %}">Unlink</a>
-                                /
-                                <a href="{% url 'github_flow' %}">Switch</a>
-                            </small>
+                            <div class="buttons are-small">
+                                <a class="button" href="{% url 'github_flow' %}">Switch</a>
+                                <a class="button is-text" href="{% url 'unlink_github' %}">Disconnect</a>
+                            </div>
                             {% else %}
-                            <a href="{% url 'github_flow' %}">Link your GitHub account</a>
+                            <a class="button is-small is-primary" href="{% url 'github_flow' %}">Connect</a>
                             {% endif %}
-                        </span>
-                    </span>
+                        </li>
+                    </ul>
                 </div>
             </div>
         </div>

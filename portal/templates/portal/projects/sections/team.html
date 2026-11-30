@@ -1,14 +1,14 @@
 <div class="columns is-multiline">
     {% for enrollment in enrollments %}
-    <div class="column is-one-third">
+    <div class="column is-one-third-desktop is-half-tablet">
         <div class="box">
             {% if is_owner_or_lead and target_semester.is_active %}
             <form action="{% url 'modify_project_team' project.slug %}?action=remove&semester={{ target_semester.pk }}"
-                method="post" class="is-pulled-right">
+                method="post" class="is-pulled-right" onsubmit="return confirm('Remove {{ enrollment.user|escapejs }} from the team?')">
                 {% csrf_token %}
                 <input type="hidden" name="user_id" value="{{ enrollment.user_id }}">
-                <button type="submit" title="Remove {{ enrollment.user }} from team" class="button is-small">
-                    <i class="fa-solid fa-user-xmark"></i>
+                <button type="submit" title="Remove {{ enrollment.user }} from team" aria-label="Remove {{ enrollment.user }} from team" class="button is-small is-text">
+                    <span class="icon is-small"><i class="fa-solid fa-user-xmark" aria-hidden="true"></i></span>
                 </button>
             </form>
             {% endif %}

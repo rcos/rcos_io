@@ -1,14 +1,14 @@
 <footer class="footer">
-    <p class="has-text-centered">Made with <span id="heart" class="has-text-danger">❤</span> by <a href="https://handbook.rcos.io/" target="_blank">RCOS</a>. The  <a href="https://github.com/rcos/rcos_io" target="_blank">source code</a> is licensed
-        <a href="https://github.com/rcos/rcos_io/blob/main/LICENSE" target="_blank">MIT</a>.
+    <p class="has-text-centered">Made with <span id="heart" class="has-text-danger" role="img" aria-label="love">❤</span> by <a href="https://handbook.rcos.io/">RCOS</a>. The <a href="https://github.com/rcos/rcos_io">source code</a> is licensed
+        <a href="https://github.com/rcos/rcos_io/blob/main/LICENSE">MIT</a>.
     </p>
     {% if debug or request.user.is_superuser %}
-        <nav class="breadcrumb is-centered mt-3" aria-label="breadcrumbs">
+        <nav class="breadcrumb is-centered is-small mt-3" aria-label="Admin links">
             <ul>
                 <li><a href="/admin">Admin Site</a></li>
-                <li><a href="https://railway.app/dashboard" target="_blank">Hosting Dashboard</a></li>
-                <li><a href="https://sentry.io/organizations/rcos/issues/" target="_blank">Errors Dashboard</a></li>
-                <li><a href="https://app.mailjet.com/dashboard" target="_blank">Email API Dashboard</a></li>
+                <li><a href="https://railway.app/dashboard" target="_blank" rel="noopener">Hosting Dashboard<span class="is-sr-only"> (opens in a new tab)</span></a></li>
+                <li><a href="https://sentry.io/organizations/rcos/issues/" target="_blank" rel="noopener">Errors Dashboard<span class="is-sr-only"> (opens in a new tab)</span></a></li>
+                <li><a href="https://app.mailjet.com/dashboard" target="_blank" rel="noopener">Email API Dashboard<span class="is-sr-only"> (opens in a new tab)</span></a></li>
             </ul>
         </nav>
     {% endif %}

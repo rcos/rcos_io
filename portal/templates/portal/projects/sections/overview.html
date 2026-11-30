@@ -2,7 +2,7 @@
     {% if project.organization %}
     <li>
         <span class="icon">
-            <i class="fa-solid fa-building"></i>
+            <i class="fa-solid fa-building" aria-hidden="true"></i>
         </span>
         {{ project.organization }} Project
     </li>
@@ -10,10 +10,10 @@
 
     <li>
         <span class="icon">
-            <i class="fa-solid fa-crown"></i>
+            <i class="fa-solid fa-crown" aria-hidden="true"></i>
         </span>
         {% if project.owner %}
-        Owned by 
+        Created by
         <a href="{{ project.owner.get_absolute_url }}">
             {% if not project.owner.is_name_public and not request.user.is_authenticated %}
             RCOS Member
@@ -22,17 +22,17 @@
             {% endif %}
         </a>
         {% else %}
-        <span class="has-text-weak">No owner.</span>
+        <span class="has-text-weak">No creator listed.</span>
         {% endif %}
     </li>
 
     <li>
         <span class="icon">
-            <i class="fa-solid fa-tags"></i>
+            <i class="fa-solid fa-tags" aria-hidden="true"></i>
         </span>
         {% if project.tags.all|length > 0 %}
             {% for project_tag in project.tags.all %}
-                <span class="tag is-light">{{ project_tag }}</span>
+                <span class="tag">{{ project_tag }}</span>
             {% endfor %}
         {% else %}
         <span class="has-text-weak">No tags.</span>
@@ -42,14 +42,14 @@
     {% if project.homepage_url %}
     <li>
         <span class="icon">🏠</span>
-        <a href="{{ project.homepage_url }}" target="_blank">{{ project.homepage_url }}</a>
+        <a href="{{ project.homepage_url }}" target="_blank" rel="noopener">{{ project.homepage_url }}</a>
     </li>
     {% endif %}
     
     {% if project.external_chat_url and request.user.is_authenticated and request.user.is_approved %}
     <li>
         <span class="icon">💬</span>
-        <a href="{{ project.external_chat_url }}" target="_blank">{{ project.external_chat_url }}</a>
+        <a href="{{ project.external_chat_url }}" target="_blank" rel="noopener">{{ project.external_chat_url }}</a>
     </li>
     {% endif %}
 </ul>

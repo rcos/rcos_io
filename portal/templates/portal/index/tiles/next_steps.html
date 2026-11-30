@@ -1,0 +1,18 @@
+{% comment %}The semester checklist. Shown until every step is done.{% endcomment %}
+<h2 class="title is-5 mb-3">Next steps</h2>
+<ol class="next-steps">
+    {% for step in next_steps %}
+    <li class="next-step{% if step.done %} is-done{% elif step.current %} is-current{% endif %}">
+        <span class="next-step-marker" aria-hidden="true">
+            {% if step.done %}<i class="fa-solid fa-check"></i>{% else %}{{ forloop.counter }}{% endif %}
+        </span>
+        <div class="next-step-body">
+            <p class="next-step-label">
+                {% if step.current and step.url %}<a href="{{ step.url }}">{{ step.label }}</a>{% else %}{{ step.label }}{% endif %}
+                <span class="is-sr-only">{% if step.done %}(done){% elif step.current %}(next){% endif %}</span>
+            </p>
+            {% if not step.done %}<p class="help">{{ step.detail }}</p>{% endif %}
+        </div>
+    </li>
+    {% endfor %}
+</ol>

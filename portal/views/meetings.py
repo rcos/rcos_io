@@ -23,7 +23,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.datastructures import MultiValueDictKeyError
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView
 from django.views.generic.edit import FormView
@@ -31,7 +30,7 @@ from sentry_sdk import capture_exception, capture_message
 
 from portal.checks import CheckUserCanScheduleWorkshop
 from portal.forms import SubmitAttendanceForm, WorkshopCreateForm
-from portal.views import UserRequiresSetupMixin
+from portal.views import UserRequiresSetupMixin, render_check_failure
 from portal.views.admin import is_admin
 
 from ..models import (
@@ -568,11 +567,20 @@ def user_attendance(request: HttpRequest, pk: Any) -> HttpResponse:
     if not request.user.is_superuser and target_user != request.user:
         return HttpResponseForbidden()
 
-    # Fetch the desired semester
-    try:
-        target_semester = Semester.objects.get(pk=request.GET["semester"])
-    except (Semester.DoesNotExist, MultiValueDictKeyError):
-        messages.error(request, "No such semester found.")
+    # The semester from ?semester=, else the active one
+    semester_id = request.GET.get("semester")
+    target_semester = (
+        Semester.objects.filter(pk=semester_id).first()
+        if semester_id
+        else Semester.get_cached()[1]
+    )
+    if target_semester is None:
+        messages.error(
+            request,
+            "Choose a semester to see attendance for."
+            if not semester_id
+            else f"There's no semester “{semester_id}”.",
+        )
         return redirect(reverse("users_detail", args=(target_user.pk,)))
 
     # Fetch target user's meeting attendance along with the meetings they *should* be attending
@@ -685,11 +693,9 @@ def schedule_workshop(request: HttpRequest) -> HttpResponse:
     # Check that user can create meetings
     check = CheckUserCanScheduleWorkshop().check(request.user, active_semester)
     if not check.passed:
-        messages.error(
-            request,
-            f"You are not currently eligible to schedule meetings: {check.fail_reason} {check.fix}",
+        return render_check_failure(
+            request, check, "schedule a workshop", reverse("meetings_index")
         )
-        return redirect(reverse("projects_index"))
 
     if request.method == "POST":
         form = WorkshopCreateForm(request.POST)

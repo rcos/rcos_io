@@ -57,9 +57,24 @@
             </div>
             {% endif %}
 
-            {% if is_owner_or_lead %}
-            <a class="button" href="{% url 'edit_project' project.slug %}">Edit Project</a>
-            {% endif %}
+            {% project_documents project target_semester as project_docs %}
+            <div class="buttons mt-4">
+                {% if is_owner_or_lead and target_semester.is_active and not project_docs.pitch %}
+                <a class="button is-primary" href="{% url 'projects_add_pitch' project.slug %}">Submit Pitch Slides</a>
+                {% endif %}
+                {% if is_owner_or_lead %}
+                <a class="button" href="{% url 'edit_project' project.slug %}">Edit Project</a>
+                {% endif %}
+                {% if project_docs.pitch %}
+                <a href="{{ project_docs.pitch.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Pitch Slides</span></a>
+                {% endif %}
+                {% if project_docs.proposal %}
+                <a href="{{ project_docs.proposal.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Proposal</span></a>
+                {% endif %}
+                {% if project_docs.presentation %}
+                <a href="{{ project_docs.presentation.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Final Presentation</span></a>
+                {% endif %}
+            </div>
         </div>
     </div>
 </section>
@@ -67,83 +82,54 @@
 {% if target_semester %}
 <section class="hero band">
     <div class="hero-body">
-        <div class="container">
-            <h1 class="title">{{ target_semester }} Team</h1>
-            <!-- {% if can_enroll %}
-            <form action="{% url 'users_enroll' request.user.pk %}" method="post" onsubmit="return confirm('Are you sure?')">
-                {% csrf_token %}
-                <input type="hidden" name="semester" value="{{ target_semester.pk }}">
-                <input type="hidden" name="project" value="{{ project.pk }}">
-                <button class="button is-primary" type="submit">Join Team</button>
-            </form>
-            {% endif %} -->
+        <div class="container band-title-row">
+            <h2 class="title is-4 mb-0">{{ target_semester }} team</h2>
+            {% if is_owner_or_lead and target_semester.is_active %}
+            <details class="add-member">
+                <summary class="button is-small"><span class="icon is-small"><i class="fa-solid fa-plus" aria-hidden="true"></i></span><span>Add member</span></summary>
+                <form class="add-member-form" action="{% url 'modify_project_team' project.slug %}?action=add&semester={{ target_semester.pk }}" method="post">
+                    {% csrf_token %}
+                    <label class="label" for="rcs_id">RCS ID of an enrolled student</label>
+                    <div class="field has-addons">
+                        <div class="control is-expanded">
+                            <input class="input" type="text" name="rcs_id" id="rcs_id" placeholder="e.g. smithj" list="enrolled_rcs_ids" required autocomplete="off">
+                            <datalist id="enrolled_rcs_ids">
+                                {% for rcs_id in enrolled_rcs_ids %}
+                                <option>{{ rcs_id }}</option>
+                                {% endfor %}
+                            </datalist>
+                        </div>
+                        <div class="control"><button class="button is-primary" type="submit">Add</button></div>
+                    </div>
+                </form>
+            </details>
+            {% endif %}
         </div>
     </div>
 </section>
 <section class="section">
-    <div class="container ">
-        
-        <div class="is-flex mb-4">
-            {% if is_owner_or_lead and target_semester.is_active %}
-            <form class="box mr-4" action="{% url 'modify_project_team' project.slug %}?action=add&semester={{ target_semester.pk }}" method="post">
-                {% csrf_token %}
-                <h4 class="is-size-4 mb-4">Add Team Member</h4>
-                <div class="field">
-                    <label class="label" for="rcs_id">RCS ID</label>
-                    <div class="control">
-                        <input class="input" type="text" name="rcs_id" id="rcs_id" placeholder="Type to search" list="enrolled_rcs_ids">
-                        <datalist id="enrolled_rcs_ids">
-                            {% for rcs_id in enrolled_rcs_ids %}
-                            <option>{{ rcs_id }}</option>
-                            {% endfor %}
-                        </datalist>
-                    </div>
-                </div>
-                <button class="button is-fullwidth" type="submit">Add</button>
-            </form>
-            {% endif %}
-            
-            <div class="is-flex-grow-1">
-                {% include "portal/projects/sections/team.html" with enrollments=target_semester_enrollments %}
-            </div>
-
-        </div>       
-
+    <div class="container">
+        {% include "portal/projects/sections/team.html" with enrollments=target_semester_enrollments %}
         {% if target_semester_enrollments|length == 0 %}
-        <p class="has-text-weak"><b>{{ project }}</b> has no team for <b>{{ target_semester }}</b>!</p>
+        <p class="has-text-weak"><b>{{ project }}</b> has no team for {{ target_semester }} yet.</p>
         {% endif %}
-
-        {% project_documents project target_semester as project_docs %}
-        <div id="documents" class="buttons">
-            {% if project_docs.pitch %}
-            <a href="{{ project_docs.pitch.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Pitch Slides</span></a>
-            {% elif is_owner_or_lead and target_semester.is_active %}
-            <a class="button is-primary" href="{% url 'projects_add_pitch' project.slug %}">Submit Project Pitch Slides</a>
-            {% endif %}
-            {% if project_docs.proposal %}
-            <a href="{{ project_docs.proposal.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Proposal</span></a>
-            {% endif %}
-            {% if project_docs.presentation %}
-            <a href="{{ project_docs.presentation.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Final Presentation</span></a>
-            {% endif %}
-        </div>
     </div>
 </section>
 {% else %}
 <section class="hero band">
     <div class="hero-body">
         <div class="container">
-            <h1 class="title">Teams</h1>
+            <h2 class="title is-4">Teams</h2>
         </div>
     </div>
 </section>
 <section class="section">
     <div class="container">
         {% for semester, enrollments in enrollments_by_semester.items %}
-        <h2 class="subtitle"><a href="?semester={{ semester.id }}">{{ semester }}</a></h2>
+        <h3 class="title is-6 mb-3"><a href="?semester={{ semester.id }}">{{ semester }}</a></h3>
         {% include "portal/projects/sections/team.html" %}
         {% empty %}
-        <p class="has-text-weak"><b>{{ project }}</b> has not formed any teams yet!</p>
+        <p class="has-text-weak"><b>{{ project }}</b> hasn't formed a team yet.</p>
         {% endfor %}
     </div>
 </section>
@@ -152,7 +138,7 @@
 <section class="hero band">
     <div class="hero-body">
         <div class="container">
-            <h1 class="title">Repositor{{ repositories|length|pluralize:"y,ies" }}</h1>
+            <h2 class="title is-4">Repositor{{ repositories|length|pluralize:"y,ies" }}</h2>
         </div>
     </div>
 </section>
@@ -161,7 +147,7 @@
         {% for repository in repositories %}
             {% include "./sections/repository.html" %}
         {% empty %}
-        <p class="has-text-weak"><b>{{ project }}</b> has no source code repositories listed yet!</p>
+        <p class="has-text-weak"><b>{{ project }}</b> has no repositories listed yet.{% if is_owner_or_lead %} Add them from <a href="{% url 'edit_project' project.slug %}">Edit Project</a>.{% endif %}</p>
         {% endfor %}
         
         {% if request.user.is_superuser %}

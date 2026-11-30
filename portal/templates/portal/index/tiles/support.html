@@ -1,27 +1,20 @@
 {% load portal_extras %}
+<h2 class="title is-5 mb-3">Need support?</h2>
 
-<h2 class="title is-4 mb-2">Need Support?</h2>
+{% if small_group %}
+<p class="heading">Your Small Group mentors</p>
+<ul class="mb-4">
+    {% for mentor in small_group.mentors.all %}
+    <li><a href="{{ mentor.get_absolute_url }}{% active_semester_query %}">{{ mentor }}</a></li>
+    {% endfor %}
+</ul>
+{% endif %}
 
-<div class="columns">
-    {% if small_group %}
-    <div class="column">
-        <small class="has-text-weak">Your Small Group Mentors</small>
-        <ul>
-            {% for mentor in small_group.mentors.all %}
-            <li><a href="{{ mentor.get_absolute_url }}{% active_semester_query %}">{{ mentor }}</a></li>
-            {% endfor %}
-        </ul>
-    </div>
-    {% endif %}
-
-    <div class="column">
-        <small class="has-text-weak">Coordinators & Faculty Advisors</small>
-        <ul>
-            {% for enrollment in semester_admins %}
-            <li>
-                <a href="{{ enrollment.get_absolute_url }}">{{ enrollment.user }}</a>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
-</div>
+<p class="heading">Coordinators &amp; Faculty Advisors</p>
+<ul>
+    {% for enrollment in semester_admins %}
+    <li><a href="{{ enrollment.get_absolute_url }}">{{ enrollment.user }}</a></li>
+    {% empty %}
+    <li class="has-text-weak">Not announced yet for {{ active_semester|default:"this semester" }}. Ask in the RCOS Discord in the meantime.</li>
+    {% endfor %}
+</ul>

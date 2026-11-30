@@ -74,7 +74,7 @@
                             <span class="icon">
                                 <i class="fa-solid fa-person-chalkboard"></i>
                             </span>
-                            <a href="{{ meeting.presentation_url }}" target="_blank">Presentation Slides</a>
+                            <a href="{{ meeting.presentation_url }}" target="_blank" rel="noopener">Presentation Slides</a>
                         </li>
                         {% endif %}
                         {% if meeting.recording_url %}
@@ -82,7 +82,7 @@
                             <span class="icon">
                                 <i class="fas fa-video"></i>
                             </span>
-                            <a href="{{ meeting.recording_url }}" target="_blank">Recording</a>
+                            <a href="{{ meeting.recording_url }}" target="_blank" rel="noopener">Recording</a>
                         </li>
                         {% endif %}
                     </ul>

@@ -2,10 +2,10 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
-from django.core.cache import cache
 from django.db.models import F
 from django.http import Http404, HttpRequest
 from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.views.generic import DetailView, ListView
 
@@ -13,23 +13,23 @@ from ..models import Organization, Semester
 
 
 def load_semesters(request):
-    semesters = (
-        cache.get_or_set(
-            "semesters",
-            lambda: list(Semester.objects.all()),
-            60 * 60 * 24,
-        )
-        or []
-    )
-    active_semester = cache.get_or_set(
-        "active_semester",
-        lambda: next(
-            (semester for semester in (semesters or []) if semester.is_active), None
-        ),
-        60 * 60 * 24,
-    )
-
+    semesters, active_semester = Semester.get_cached()
     return {"semesters": semesters, "active_semester": active_semester}
+
+
+def render_check_failure(
+    request: HttpRequest, check, action: str, back_url: str | None = None
+) -> TemplateResponse:
+    """Explain why the user can't do `action` yet, how to fix it, and give a way back.
+
+    Use instead of redirecting with an error message, which leaves people at a dead end.
+    """
+    return TemplateResponse(
+        request,
+        "portal/check_failed.html",
+        {"check": check, "action": action, "back_url": back_url},
+        status=403,
+    )
 
 
 def target_semester_context(request: HttpRequest, default_to_active_semester=False):

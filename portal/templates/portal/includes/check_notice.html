@@ -1,0 +1,10 @@
+{% comment %}
+Why an action is unavailable, shown next to its disabled button. Pass `check` (a CheckResult)
+and optionally `id` so the button can point at it with aria-describedby.
+{% endcomment %}
+{% if not check.passed %}
+<p class="help check-notice" {% if id %}id="{{ id }}"{% endif %}>
+    {{ check.fail_reason }}
+    {% if check.fix_url %}<a href="{{ check.fix_url }}">{{ check.fix_label|default:"Fix this" }}</a>{% elif check.fix %}{{ check.fix }}{% endif %}
+</p>
+{% endif %}

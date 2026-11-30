@@ -26,15 +26,15 @@
             
             <div>
                 {% for tag in pitch.project.tags.all %}
-                <small class="tag is-light">{{ tag }}</small>
+                <small class="tag">{{ tag }}</small>
                 {% endfor %}
             </div>
             
             <small>
-                <a href="{{ pitch.url }}" target="_blank">View Pitch</a>
+                <a href="{{ pitch.url }}" target="_blank" rel="noopener">View Pitch</a>
                 {% if pitch.project.discord_text_channel_url %}
                 /
-                <a href="{{ pitch.project.discord_text_channel_url }}" target="_blank">Discuss on Discord</a>
+                <a href="{{ pitch.project.discord_text_channel_url }}" target="_blank" rel="noopener">Discuss on Discord</a>
                 {% endif %}
             </small>
             <hr>
@@ -55,7 +55,7 @@
         title="{{ can_create_project_check.fail_reason }} {{ can_create_project_check.fix }}"
         {% endif %}
         class="button is-primary is-fullwidth"
-    >Lead A Project</a>
+    >Lead a Project</a>
     {% endif %}
 </div>
 {% endif %}

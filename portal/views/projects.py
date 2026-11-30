@@ -9,7 +9,6 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.core.cache import cache
 from django.http import (
     HttpRequest,
     HttpResponse,
@@ -47,6 +46,7 @@ from . import (
     SearchableListView,
     SemesterFilteredListView,
     UserRequiresSetupMixin,
+    render_check_failure,
     target_semester_context,
 )
 
@@ -58,15 +58,13 @@ def project_lead_index(request: HttpRequest) -> HttpResponse:
     """Shows users options to either start a new project or continue an owned project."""
 
     check = CheckUserCanCreateProject().check(
-        request.user, semester=cache.get("active_semester")
+        request.user, semester=Semester.get_cached()[1]
     )
 
     if not check.passed:
-        messages.error(
-            request,
-            f"You cannot lead a project at this time: {check.fail_reason} {check.fix}",
+        return render_check_failure(
+            request, check, "lead a project", reverse("projects_index")
         )
-        return redirect(reverse("projects_index"))
 
     return TemplateResponse(request, "portal/projects/lead_index.html", {})
 
@@ -125,10 +123,11 @@ class ProjectIndexView(
         if self.target_semester:
             enrollments = enrollments.filter(semester=self.target_semester)
 
-            if self.request.user.is_authenticated:
-                data["can_create_project_check"] = CheckUserCanCreateProject().check(
-                    self.request.user, self.target_semester
-                )
+        if self.request.user.is_authenticated:
+            # Projects are always led in the active semester, whichever one is being browsed
+            data["can_create_project_check"] = CheckUserCanCreateProject().check(
+                self.request.user, Semester.get_cached()[1]
+            )
 
         enrollments_by_project: dict[int, list[Enrollment]] = defaultdict(list)
         leads_by_project: dict[int, list[Enrollment]] = defaultdict(list)
@@ -247,10 +246,9 @@ def edit_project(request: HttpRequest, slug: str) -> HttpResponse:
         request.user, Semester.get_active(), project
     )
     if not check.passed:
-        messages.error(
-            request, f"You cannot edit this project: {check.fail_reason} {check.fix}"
+        return render_check_failure(
+            request, check, "edit this project", project.get_absolute_url()
         )
-        return redirect(project.get_absolute_url())
 
     # Handle form
     if request.method == "POST":
@@ -366,11 +364,9 @@ class ProjectCreateView(
         check = CheckUserCanCreateProject().check(self.request.user, active_semester)
 
         if not check.passed:
-            messages.error(
-                self.request,
-                f"You are not currently eligible to create new projects: {check.fail_reason} {check.fix}",
+            return render_check_failure(
+                self.request, check, "create a project", reverse("projects_index")
             )
-            return redirect(reverse("projects_index"))
 
         return super().get(request, *args, **kwargs)
 
@@ -419,11 +415,12 @@ class ProjectAddPitch(CreateView, LoginRequiredMixin, SuccessMessageMixin):
             self.request.user, self.semester, self.project
         )
         if not check.passed:
-            messages.error(
+            return render_check_failure(
                 self.request,
-                f"You are not currently eligible to pitch this project: {check.fail_reason} {check.fix}",
+                check,
+                "pitch this project",
+                self.project.get_absolute_url(),
             )
-            return redirect(reverse("projects_index"))
 
         return super().get(request, *args, **kwargs)
 
@@ -435,11 +432,12 @@ class ProjectAddPitch(CreateView, LoginRequiredMixin, SuccessMessageMixin):
             self.request.user, self.semester, self.project
         )
         if not check.passed:
-            messages.error(
+            return render_check_failure(
                 self.request,
-                f"You are not currently eligible to pitch this project: {check.fail_reason} {check.fix}",
+                check,
+                "pitch this project",
+                self.project.get_absolute_url(),
             )
-            return redirect(reverse("projects_index"))
 
         form.instance.semester = self.semester
         form.instance.project = self.project
@@ -468,11 +466,12 @@ class ProjectAddProposal(CreateView, LoginRequiredMixin, SuccessMessageMixin):
             self.request.user, self.semester, self.project
         )
         if not check.passed:
-            messages.error(
+            return render_check_failure(
                 self.request,
-                f"You are not currently eligible to submit a project proposal: {check.fail_reason} {check.fix}",
+                check,
+                "submit a project proposal",
+                self.project.get_absolute_url(),
             )
-            return redirect(reverse("projects_index"))
 
         return super().get(request, *args, **kwargs)
 
@@ -485,11 +484,12 @@ class ProjectAddProposal(CreateView, LoginRequiredMixin, SuccessMessageMixin):
             self.request.user, self.semester, self.project
         )
         if not check.passed:
-            messages.error(
+            return render_check_failure(
                 self.request,
-                f"You are not currently eligible to submit a project proposal: {check.fail_reason} {check.fix}",
+                check,
+                "submit a project proposal",
+                self.project.get_absolute_url(),
             )
-            return redirect(reverse("projects_index"))
 
         form.instance.semester = self.semester
         form.instance.project = self.project
