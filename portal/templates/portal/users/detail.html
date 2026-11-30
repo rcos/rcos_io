@@ -46,6 +46,8 @@
                             </span>
                             {% if request.user.is_authenticated and request.user.is_approved %}
                             <a href="mailto:{{ user.email }}">{{ user.email }}</a>
+                            {% elif not request.user.is_approved %}
+                            <span class="has-text-weak">Get approved to view email.</span>
                             {% else %}
                             <span class="has-text-weak">Login to view email.</span>
                             {% endif %}

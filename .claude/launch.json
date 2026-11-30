@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rcos-io",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "./manage.py", "runserver", "8000"],
+      "port": 8000
+    }
+  ]
+}
