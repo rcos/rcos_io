@@ -566,6 +566,7 @@ class MeetingAdmin(admin.ModelAdmin):
                     "is_check_in_enabled",
                     "room",
                     ("starts_at", "ends_at"),
+                    "check_out_released_at",
                     "host",
                     "description_markdown",
                     "attendances_link",

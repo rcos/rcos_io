@@ -31,6 +31,7 @@ from .views.meetings import (
     manually_add_or_verify_attendance,
     meetings_api,
     meetings_index,
+    release_check_out,
     schedule_workshop,
     user_attendance,
 )
@@ -105,6 +106,11 @@ urlpatterns = [
     ),
     path("meetings/<int:pk>/", MeetingDetailView.as_view(), name="meetings_detail"),
     path("meetings/<int:pk>/extend/", extend_meeting, name="extend_meeting"),
+    path(
+        "meetings/<int:pk>/release-check-out/",
+        release_check_out,
+        name="release_check_out",
+    ),
     path(
         "meetings/<int:pk>/export/",
         export_meeting_attendance,

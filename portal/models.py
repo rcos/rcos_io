@@ -1351,6 +1351,11 @@ class Meeting(TimestampedModel):
     )
     starts_at = models.DateTimeField(help_text="When the meeting starts")
     ends_at = models.DateTimeField(help_text="When the meeting ends")
+    check_out_released_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="With check-in turned on, when an admin opened check-out early for every room (e.g. the meeting ended early). Blank to use the normal window.",
+    )
     room = models.ForeignKey(
         Room,
         on_delete=models.RESTRICT,
@@ -1473,14 +1478,27 @@ class Meeting(TimestampedModel):
 
     @property
     def is_accepting_check_out_codes(self):
+        """Whether check-out codes are accepted for every room (see is_check_out_open)."""
+        return self.is_check_out_open()
+
+    def check_out_opens_at(self, code_released_at=None):
+        """With check-in turned on, when check-out codes start being accepted: shortly
+        before the end, or earlier if check-out was released for the whole meeting or
+        (code_released_at) for one room's code."""
+        released = [
+            r for r in (self.check_out_released_at, code_released_at) if r is not None
+        ]
+        return min([self.ends_at - CHECK_OUT_OPENS_BEFORE_END, *released])
+
+    def is_check_out_open(self, code_released_at=None):
         """Check-out codes are the regular attendance codes. With check-in turned on, they
-        are only accepted from shortly before the end until the grace period after it."""
+        are only accepted from check_out_opens_at until the grace period after the end."""
         if not self.is_check_in_enabled:
             return self.is_accepting_attendance_codes
         now = timezone.now()
         return (
-            self.ends_at - CHECK_OUT_OPENS_BEFORE_END
-            < now
+            self.check_out_opens_at(code_released_at)
+            <= now
             < self.ends_at + ATTENDANCE_CODE_GRACE_PERIOD
         )
 
@@ -1844,12 +1862,17 @@ class MeetingAttendanceCode(TimestampedModel):
         default=CHECK_OUT,
         help_text="Check-in codes are only used when the meeting has check-in turned on. Check-out codes are the regular attendance codes.",
     )
+    released_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="For a check-out code, when a Mentor or admin opened it early for this room (e.g. the meeting ended early). Blank to use the normal window.",
+    )
 
     @property
     def is_valid(self):
         if self.kind == MeetingAttendanceCode.CHECK_IN:
             return self.meeting.is_accepting_check_in_codes
-        return self.meeting.is_accepting_check_out_codes
+        return self.meeting.is_check_out_open(self.released_at)
 
     def __str__(self) -> str:
         return self.code or "Unknown Attendance Code"

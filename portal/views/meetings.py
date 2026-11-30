@@ -34,7 +34,6 @@ from portal.views import UserRequiresSetupMixin, render_check_failure
 from portal.views.admin import is_admin
 
 from ..models import (
-    CHECK_OUT_OPENS_BEFORE_END,
     Meeting,
     MeetingAttendance,
     MeetingAttendanceCode,
@@ -80,6 +79,70 @@ def user_can_manage_attendance(user: User, meeting: Meeting) -> bool:
         Meeting.MENTOR,
         Meeting.COORDINATOR,
     )
+
+
+def get_or_create_attendance_code(
+    meeting: Meeting, small_group: SmallGroup | None, kind: str
+) -> MeetingAttendanceCode:
+    """The meeting's attendance code of a kind for a small group (or for everyone when
+    small_group is None), generating it if it doesn't exist yet."""
+    code_query: dict[str, Any] = {"kind": kind}
+    if small_group:
+        code_query["small_group"] = small_group
+    else:
+        code_query["small_group__isnull"] = True
+    try:
+        # Codes are primary keys shared across all meetings, so a newly
+        # generated code can collide with an existing one. Retry with a new code.
+        for attempt in range(5):
+            try:
+                code, _ = meeting.attendance_codes.get_or_create(
+                    **code_query,
+                    defaults={"code": generate_code(), "small_group": small_group},
+                )
+                break
+            except IntegrityError:
+                if attempt == 4:
+                    raise
+    except MeetingAttendanceCode.MultipleObjectsReturned as err:
+        logger.warning(
+            f"Two or more global attendance codes found for meeting {meeting.pk}"
+        )
+        capture_exception(err)
+
+        code = meeting.attendance_codes.filter(**code_query).order_by("code").first()
+    return code
+
+
+def attendance_code_cache_key(
+    meeting: Meeting, small_group: SmallGroup | None, kind: str
+) -> str:
+    return f"attendance_codes:{meeting.pk}:{small_group.pk if small_group else 'none'}:{kind}"
+
+
+def get_cached_attendance_code(
+    meeting: Meeting, small_group: SmallGroup | None, kind: str
+) -> MeetingAttendanceCode:
+    return cache.get_or_set(
+        attendance_code_cache_key(meeting, small_group, kind),
+        default=lambda: get_or_create_attendance_code(meeting, small_group, kind),
+        timeout=60 * 30,
+    )
+
+
+def user_can_release_check_out(
+    user: User, meeting: Meeting, small_group: SmallGroup | None
+) -> bool:
+    """Whether a user can open a check-out code early when a meeting ends before its
+    scheduled end: admins for any room, a Small Group's Mentors for their room, and
+    the meeting host for the code shared by everyone."""
+    if not user_can_manage_attendance(user, meeting):
+        return False
+    if user.is_superuser:
+        return True
+    if small_group is not None:
+        return small_group.mentors.filter(pk=user.pk).exists()
+    return meeting.host_id is not None and meeting.host_id == user.pk
 
 
 def meeting_to_event(meeting: Meeting) -> dict[str, Any]:
@@ -204,63 +267,46 @@ class MeetingDetailView(DetailView):
                     raise Http404("Small Group not found") from err
                 data["target_small_group"] = small_group
 
-            query = {}
-            if small_group:
-                query["small_group"] = small_group
-            else:
-                query["small_group__isnull"] = True
-
-            def get_or_create_attendance_code(kind: str):
-                code_query = {**query, "kind": kind}
-                try:
-                    # Codes are primary keys shared across all meetings, so a newly
-                    # generated code can collide with an existing one. Retry with a new code.
-                    for attempt in range(5):
-                        try:
-                            code, _ = self.object.attendance_codes.get_or_create(
-                                **code_query,
-                                defaults={
-                                    "code": generate_code(),
-                                    "small_group": small_group,
-                                },
-                            )
-                            break
-                        except IntegrityError:
-                            if attempt == 4:
-                                raise
-                except MeetingAttendanceCode.MultipleObjectsReturned as err:
-                    logger.warning(
-                        f"Two or more global attendance codes found for meeting {self.object.pk}"
-                    )
-                    capture_exception(err)
-
-                    code = (
-                        self.object.attendance_codes.filter(**code_query)
-                        .order_by("code")
-                        .first()
-                    )
-                return code
-
-            def get_cached_attendance_code(kind: str):
-                return cache.get_or_set(
-                    f"attendance_codes:{self.object.pk}:{small_group.pk if small_group else 'none'}:{kind}",
-                    default=lambda: get_or_create_attendance_code(kind),
-                    timeout=60 * 30,
-                )
-
             # With check-in, each code is only shown while it is accepted, so students
             # can't note the check-out code at the start and leave.
             code = None
             if self.object.is_check_in_enabled:
                 if self.object.is_accepting_check_in_codes:
                     data["check_in_code"] = get_cached_attendance_code(
-                        MeetingAttendanceCode.CHECK_IN
+                        self.object, small_group, MeetingAttendanceCode.CHECK_IN
                     )
-                data["check_out_opens_at"] = (
-                    self.object.ends_at - CHECK_OUT_OPENS_BEFORE_END
+                # A Mentor or admin may have released this room's check-out code early
+                # (the meeting ended before its scheduled end). Look it up without
+                # creating it, so the code doesn't exist before it can be shown.
+                released_at = (
+                    self.object.attendance_codes.filter(
+                        kind=MeetingAttendanceCode.CHECK_OUT,
+                        **(
+                            {"small_group": small_group}
+                            if small_group
+                            else {"small_group__isnull": True}
+                        ),
+                    )
+                    .exclude(released_at=None)
+                    .values_list("released_at", flat=True)
+                    .first()
                 )
-            if self.object.is_accepting_check_out_codes:
-                code = get_cached_attendance_code(MeetingAttendanceCode.CHECK_OUT)
+                if self.object.is_check_out_open(released_at):
+                    code = get_cached_attendance_code(
+                        self.object, small_group, MeetingAttendanceCode.CHECK_OUT
+                    )
+                elif self.object.is_accepting_attendance_codes:
+                    data["can_release_check_out"] = user_can_release_check_out(
+                        self.request.user, self.object, small_group
+                    )
+                    data["can_release_check_out_for_all"] = (
+                        self.request.user.is_superuser
+                    )
+                data["check_out_opens_at"] = self.object.check_out_opens_at(released_at)
+            elif self.object.is_accepting_check_out_codes:
+                code = get_cached_attendance_code(
+                    self.object, small_group, MeetingAttendanceCode.CHECK_OUT
+                )
 
             data["code"] = code
 
@@ -325,7 +371,7 @@ class SubmitAttendanceFormView(LoginRequiredMixin, UserRequiresSetupMixin, FormV
             ):
                 error = "Check-in closed 15 minutes after the meeting started. You can still submit the check-out code at the end of the meeting for half credit."
             elif not is_check_in and meeting.is_check_in_enabled and meeting.is_ongoing:
-                error = "The check-out code is only accepted from 10 minutes before the meeting ends."
+                error = "The check-out code is only accepted from 10 minutes before the meeting ends, or once your Mentor opens it."
             else:
                 error = "That attendance code is not currently valid."
             messages.error(self.request, error + " Your attendance was not recorded.")
@@ -454,6 +500,76 @@ def extend_meeting(request: HttpRequest, pk: Any) -> HttpResponse:
     if small_group.isdigit():
         url += f"?small_group={small_group}"
     return redirect(url + "#attendance-hero")
+
+
+@login_required
+@require_POST
+def release_check_out(request: HttpRequest, pk: Any) -> HttpResponse:
+    """Opens a meeting's check-out code early, for when the meeting ends before its
+    scheduled end time. Releases one room's code, or with scope=all (admins only)
+    every code for the meeting."""
+    meeting: Meeting = get_object_or_404(Meeting, pk=pk)
+
+    small_group = None
+    small_group_pk = request.POST.get("small_group", "")
+    if small_group_pk.isdigit():
+        small_group = get_object_or_404(
+            SmallGroup, pk=small_group_pk, semester_id=meeting.semester_id
+        )
+
+    url = meeting.get_absolute_url()
+    if small_group:
+        url += f"?small_group={small_group.pk}"
+    url += "#attendance-hero"
+
+    release_all = request.POST.get("scope") == "all"
+    if release_all:
+        if not request.user.is_superuser:
+            return HttpResponseForbidden(
+                "Only admins can release check-out for every room."
+            )
+    elif not user_can_release_check_out(request.user, meeting, small_group):
+        return HttpResponseForbidden("You cannot release this check-out code.")
+
+    if not meeting.is_check_in_enabled:
+        messages.error(
+            request, "This meeting doesn't use check-in and check-out codes."
+        )
+        return redirect(url)
+    if not meeting.is_accepting_attendance_codes:
+        messages.error(
+            request,
+            "Check-out can only be released while the meeting is running.",
+        )
+        return redirect(url)
+
+    now = timezone.now()
+    if release_all:
+        if meeting.is_accepting_check_out_codes:
+            messages.info(request, "Check-out is already open for every room.")
+            return redirect(url)
+        meeting.check_out_released_at = now
+        meeting.save(update_fields=["check_out_released_at", "updated_at"])
+        messages.success(request, "Check-out code released for every room.")
+        return redirect(url)
+
+    code = get_or_create_attendance_code(
+        meeting, small_group, MeetingAttendanceCode.CHECK_OUT
+    )
+    if meeting.is_check_out_open(code.released_at):
+        messages.info(request, "The check-out code is already open.")
+        return redirect(url)
+    code.released_at = now
+    code.save(update_fields=["released_at", "updated_at"])
+    # The meeting page caches codes, so drop this one to show it released
+    cache.delete(
+        attendance_code_cache_key(meeting, small_group, MeetingAttendanceCode.CHECK_OUT)
+    )
+    messages.success(
+        request,
+        f"Check-out code released for {small_group or 'All Students'}.",
+    )
+    return redirect(url)
 
 
 @login_required

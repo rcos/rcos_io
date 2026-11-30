@@ -16,10 +16,12 @@ from explorer.models import Query, QueryLog
 
 from portal.models import (
     ATTENDANCE_CODE_GRACE_PERIOD,
+    Enrollment,
     Meeting,
     MeetingAttendance,
     MeetingAttendanceCode,
     Semester,
+    SmallGroup,
     User,
 )
 
@@ -102,6 +104,37 @@ class CheckInCodeValidityTests(SimpleTestCase):
                 self.assertEqual(
                     self.is_valid(meeting, MeetingAttendanceCode.CHECK_OUT), expected
                 )
+
+    def test_released_check_out_code_valid_from_release_until_grace_period(self):
+        meeting = make_meeting(
+            starts_in=-timedelta(minutes=20), is_check_in_enabled=True
+        )
+        code = MeetingAttendanceCode(
+            code="ABCDE", meeting=meeting, kind=MeetingAttendanceCode.CHECK_OUT
+        )
+        self.assertFalse(code.is_valid)
+        code.released_at = timezone.now() + timedelta(minutes=1)
+        self.assertFalse(code.is_valid)
+        code.released_at = timezone.now() - timedelta(minutes=1)
+        self.assertTrue(code.is_valid)
+        # Other rooms' codes stay closed
+        self.assertFalse(meeting.is_accepting_check_out_codes)
+
+        meeting = make_meeting(
+            starts_in=-(timedelta(hours=1) + ATTENDANCE_CODE_GRACE_PERIOD * 2),
+            is_check_in_enabled=True,
+        )
+        code.meeting = meeting
+        self.assertFalse(code.is_valid)
+
+    def test_meeting_wide_release_opens_every_check_out_code(self):
+        meeting = make_meeting(
+            starts_in=-timedelta(minutes=20), is_check_in_enabled=True
+        )
+        meeting.check_out_released_at = timezone.now() - timedelta(minutes=1)
+        self.assertTrue(meeting.is_accepting_check_out_codes)
+        self.assertTrue(self.is_valid(meeting, MeetingAttendanceCode.CHECK_OUT))
+        self.assertFalse(self.is_valid(meeting, MeetingAttendanceCode.CHECK_IN))
 
 
 class AttendanceCreditTests(SimpleTestCase):
@@ -322,6 +355,134 @@ class CheckInAttendanceTests(TestCase):
         self.assertIsNotNone(response.context["code"])
         self.assertContains(response, "Check-out Code")
         self.assertContains(response, "In: ")
+
+
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
+class ReleaseCheckOutTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.semester = Semester.objects.create(
+            id="202609",
+            name="Fall 2026",
+            start_date=timezone.now().date() - timedelta(days=30),
+            end_date=timezone.now().date() + timedelta(days=60),
+        )
+        cls.admin = User.objects.create_superuser("admin@rpi.edu", "pw")
+        cls.mentor = User.objects.create_user("mentor@rpi.edu")
+        cls.other_mentor = User.objects.create_user("other@rpi.edu")
+        cls.student = User.objects.create_user(
+            "student@rpi.edu",
+            first_name="Stu",
+            last_name="Dent",
+            github_username="studentgh",
+            discord_user_id="123",
+        )
+        for user in (cls.mentor, cls.other_mentor):
+            Enrollment.objects.create(user=user, semester=cls.semester, is_mentor=True)
+        cls.group = SmallGroup.objects.create(semester=cls.semester, name="A")
+        cls.group.mentors.add(cls.mentor)
+        cls.other_group = SmallGroup.objects.create(semester=cls.semester, name="B")
+        cls.other_group.mentors.add(cls.other_mentor)
+
+    def setUp(self):
+        # 20 minutes in: check-in has closed and check-out normally opens at minute 50
+        starts_at = timezone.now() - timedelta(minutes=20)
+        self.meeting = Meeting.objects.create(
+            semester=self.semester,
+            starts_at=starts_at,
+            ends_at=starts_at + timedelta(hours=1),
+            is_check_in_enabled=True,
+            attendance_chance_verification_required=0,
+        )
+
+    def release(self, user, small_group=None, scope=None):
+        self.client.force_login(user)
+        data = {}
+        if small_group:
+            data["small_group"] = small_group.pk
+        if scope:
+            data["scope"] = scope
+        return self.client.post(
+            reverse("release_check_out", args=[self.meeting.pk]), data
+        )
+
+    def shown_code(self, user, small_group=None):
+        self.client.force_login(user)
+        url = self.meeting.get_absolute_url()
+        if small_group:
+            url += f"?small_group={small_group.pk}"
+        return self.client.get(url).context["code"]
+
+    def test_mentor_releases_only_their_rooms_code(self):
+        self.assertIsNone(self.shown_code(self.mentor, self.group))
+        response = self.release(self.mentor, self.group)
+        self.assertEqual(response.status_code, 302)
+
+        code = self.shown_code(self.mentor, self.group)
+        self.assertIsNotNone(code)
+        self.assertEqual(code.kind, MeetingAttendanceCode.CHECK_OUT)
+        self.assertTrue(MeetingAttendanceCode.objects.get(pk=code.pk).is_valid)
+        self.assertIsNone(self.shown_code(self.other_mentor, self.other_group))
+        self.assertIsNone(self.shown_code(self.admin))
+
+    def test_mentor_sees_release_button_before_check_out_opens(self):
+        self.client.force_login(self.mentor)
+        response = self.client.get(
+            self.meeting.get_absolute_url() + f"?small_group={self.group.pk}"
+        )
+        self.assertTrue(response.context["can_release_check_out"])
+        self.assertFalse(response.context["can_release_check_out_for_all"])
+        self.assertContains(response, "Release check-out for A")
+
+    def test_mentor_cannot_release_other_rooms_or_everyone(self):
+        self.assertEqual(self.release(self.mentor, self.other_group).status_code, 403)
+        self.assertEqual(self.release(self.mentor).status_code, 403)
+        self.assertEqual(self.release(self.mentor, scope="all").status_code, 403)
+        self.assertFalse(
+            MeetingAttendanceCode.objects.exclude(released_at=None).exists()
+        )
+        self.meeting.refresh_from_db()
+        self.assertIsNone(self.meeting.check_out_released_at)
+
+    def test_host_releases_all_students_code_but_not_rooms(self):
+        host = User.objects.create_user("host@rpi.edu")
+        self.meeting.host = host
+        self.meeting.save()
+        self.assertEqual(self.release(host, self.group).status_code, 403)
+        self.assertEqual(self.release(host, scope="all").status_code, 403)
+        self.assertIsNone(self.shown_code(host))
+        self.assertEqual(self.release(host).status_code, 302)
+        self.assertIsNotNone(self.shown_code(host))
+        self.assertIsNone(self.shown_code(self.mentor, self.group))
+
+    def test_admin_releases_a_room(self):
+        self.release(self.admin, self.other_group)
+        self.assertIsNotNone(self.shown_code(self.other_mentor, self.other_group))
+        self.assertIsNone(self.shown_code(self.mentor, self.group))
+
+    def test_admin_releases_every_room_and_students_can_check_out(self):
+        self.release(self.admin, scope="all")
+        self.assertIsNotNone(self.shown_code(self.mentor, self.group))
+        self.assertIsNotNone(self.shown_code(self.other_mentor, self.other_group))
+        code = self.shown_code(self.admin)
+        self.assertIsNotNone(code)
+
+        self.client.force_login(self.student)
+        self.client.post(reverse("submit_attendance"), {"code": code.code})
+        attendance = MeetingAttendance.objects.get(
+            meeting=self.meeting, user=self.student
+        )
+        self.assertIsNotNone(attendance.checked_out_at)
+
+    def test_cannot_release_before_meeting_starts(self):
+        self.meeting.starts_at = timezone.now() + timedelta(minutes=5)
+        self.meeting.ends_at = self.meeting.starts_at + timedelta(hours=1)
+        self.meeting.save()
+        self.release(self.admin, scope="all")
+        self.meeting.refresh_from_db()
+        self.assertIsNone(self.meeting.check_out_released_at)
 
 
 class ExplorerTestCase(TestCase):

@@ -183,7 +183,7 @@
                         <summary>Check-in Code</summary>
                         <h1 class="title attendance-code">{{ check_in_code }}</h1>
                     </details>
-                    <p class="has-text-weak">Accepted until 15 minutes after the start. The check-out code will appear here 10 minutes before the meeting ends.</p>
+                    <p class="has-text-weak">Accepted until 15 minutes after the start. The check-out code will appear here at {{ check_out_opens_at|time:"g:i A" }}.</p>
                     {% endif %}
                     {% if code %}
                     <details>
@@ -218,6 +218,28 @@
                         <a href="#" onclick="window.location.reload()">Refresh</a> the page then.
                         {% endif %}
                     </p>
+                {% endif %}
+                {% if can_release_check_out or can_release_check_out_for_all %}
+                <div class="mt-4">
+                    <p class="has-text-weak mb-2">Meeting ending early? Release the check-out code now.</p>
+                    <div class="buttons is-centered">
+                        {% if can_release_check_out %}
+                        <form method="post" action="{% url 'release_check_out' meeting.pk %}" onsubmit="return confirm('Release the check-out code for {{ target_small_group|default:"All Students"|escapejs }} now? Students will be able to check out right away.')">
+                            {% csrf_token %}
+                            {% if target_small_group %}<input type="hidden" name="small_group" value="{{ target_small_group.pk }}">{% endif %}
+                            <button type="submit" class="button is-small is-warning">Release check-out for {{ target_small_group|default:"All Students" }}</button>
+                        </form>
+                        {% endif %}
+                        {% if can_release_check_out_for_all %}
+                        <form method="post" action="{% url 'release_check_out' meeting.pk %}" onsubmit="return confirm('Release the check-out code for every room now? Students will be able to check out right away.')">
+                            {% csrf_token %}
+                            <input type="hidden" name="scope" value="all">
+                            {% if target_small_group %}<input type="hidden" name="small_group" value="{{ target_small_group.pk }}">{% endif %}
+                            <button type="submit" class="button is-small is-danger is-outlined">Release check-out for every room</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
                 {% endif %}
             </div>
 
