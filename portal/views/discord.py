@@ -42,8 +42,7 @@ class DiscordAdminIndex(TemplateView):
             c
             for c in channels
             if "parent_id" not in c
-            or c["parent_id"] is None
-            and c["type"] != discord.CATEGORY_CHANNEL_TYPE
+            or (c["parent_id"] is None and c["type"] != discord.CATEGORY_CHANNEL_TYPE)
         ]
 
         data["categories"] = categories.items()

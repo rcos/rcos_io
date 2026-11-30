@@ -1223,7 +1223,7 @@ class Meeting(TimestampedModel):
     attendance_chance_verification_required = models.DecimalField(
         max_digits=3,
         decimal_places=2,
-        default=Decimal(0.25),
+        default=Decimal("0.25"),
         help_text="The % chance that a student submitting attendance will have to be verified (as a decimal)",
     )
 
@@ -1382,7 +1382,7 @@ class Meeting(TimestampedModel):
         description = f"""**{self.get_type_display()} Meeting**
 
         View details: {settings.PUBLIC_BASE_URL}/meetings/{self.pk}
-        {f'Slides: {self.presentation_url}' if self.presentation_url else ''}
+        {f"Slides: {self.presentation_url}" if self.presentation_url else ""}
         """
 
         try:

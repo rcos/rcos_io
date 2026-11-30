@@ -126,7 +126,7 @@ def enroll_user(request, pk: str):
         is_project_lead = request.POST.get("is_project_lead", None) == "on"
 
         messages.success(request, "Confirmed your enrollment!")
-        enrollment, is_new = Enrollment.objects.update_or_create(
+        _enrollment, _is_new = Enrollment.objects.update_or_create(
             user=user,
             semester=semester,
             defaults={

@@ -18,7 +18,7 @@ RCOS has to handle the data of typically 350+ students each semester. Data inclu
 
 ### Requirements
 
-- \>= Python 3.11
+- \>= Python 3.12
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - Docker
 - make

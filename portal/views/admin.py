@@ -271,7 +271,7 @@ def import_google_form_projects(request):
 
                     user.save()
 
-                    project, is_created = Project.objects.update_or_create(
+                    project, _is_created = Project.objects.update_or_create(
                         name=row["What is the name of the project?"],
                         defaults={
                             "description": row["What is your project about?"],
@@ -280,13 +280,13 @@ def import_google_form_projects(request):
                         },
                     )
 
-                    enrollment, is_created = Enrollment.objects.update_or_create(
+                    _enrollment, _is_created = Enrollment.objects.update_or_create(
                         user=user,
                         semester=semester,
                         defaults={"project": project, "is_project_lead": True},
                     )
 
-                    pitch, is_created = ProjectPitch.objects.update_or_create(
+                    _pitch, _is_created = ProjectPitch.objects.update_or_create(
                         project=project,
                         semester=semester,
                         defaults={"url": row["Pitch Slide"]},

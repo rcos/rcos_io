@@ -138,6 +138,7 @@ def get_repository_details(client: Client, repo_url: str):
         }
         """
     )
+    query.variable_values = {"owner": owner, "name": name}
 
-    result = client.execute(query, variable_values={"owner": owner, "name": name})
+    result = client.execute(query)
     return result
