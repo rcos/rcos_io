@@ -14,7 +14,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="hero is-dark">
+<section class="hero page-header">
     <div class="hero-body">
         <div class="container">
             <h1 class="title is-1">{{ small_group }}</h1>
@@ -39,7 +39,7 @@
                 <h2 class="subtitle is-3 mb-1">
                     Projects
                 </h2>
-                <small class="has-text-grey mb-2">{{ projects|length }} total</small>
+                <small class="has-text-weak mb-2">{{ projects|length }} total</small>
                 
                 <div class="columns is-multiline mt-2">
                     {% for project in projects %}

@@ -1,0 +1,14 @@
+{
+  "name": "rcos-io-theme",
+  "private": true,
+  "description": "Builds the RCOS IO Bulma theme into portal/static/portal/. Run `make theme` from the repo root.",
+  "scripts": {
+    "build": "node copy-assets.mjs && sass --quiet-deps --style=compressed --no-source-map --load-path=node_modules rcos.scss ../portal/static/portal/css/rcos.css"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "bulma": "1.0.4",
+    "sass": "1.108.2"
+  }
+}

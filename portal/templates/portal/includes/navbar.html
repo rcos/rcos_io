@@ -1,12 +1,13 @@
-<nav class="navbar is-danger is-fixed-top" role="navigation" aria-label="main navigation">
+{% load static %}
+<nav class="navbar is-rcos is-fixed-top" role="navigation" aria-label="main navigation">
     <div class="container">
         <div class="navbar-brand">
-            <a class="navbar-item {% if request.path == '/' %}is-active{% endif %}" href="/">
-                <img style="border-radius: 5px;"
-                    src="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/pill-white.png" height="28" alt="RCOS logo">
+            <a class="navbar-item" href="/" aria-label="RCOS IO home">
+                <img class="rcos-logo rcos-logo-light" src="{% static 'portal/img/rcos-pill-red.png' %}" width="69" height="28" alt="RCOS">
+                <img class="rcos-logo rcos-logo-dark" src="{% static 'portal/img/rcos-pill-white.png' %}" width="69" height="28" alt="RCOS">
             </a>
 
-            <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="top-navbar">
+            <a role="button" class="navbar-burger" aria-label="Menu" aria-expanded="false" aria-controls="top-navbar" data-target="top-navbar" tabindex="0">
                 <span aria-hidden="true"></span>
                 <span aria-hidden="true"></span>
                 <span aria-hidden="true"></span>
@@ -29,19 +30,17 @@
             <div class="navbar-end">
                 {% if request.user.is_authenticated %}
                 <div class="navbar-item has-dropdown is-hoverable">
-                    <a class="navbar-link">Logged in as&nbsp;<strong>{{ request.user }}</strong></a>
+                    <a class="navbar-link" href="{% url 'profile' %}"><span class="icon"><i class="fa-regular fa-circle-user" aria-hidden="true"></i></span><span>{{ request.user }}</span></a>
 
                     <div class="navbar-dropdown">
                         <a class="navbar-item" href="{% url 'profile' %}">Your Profile</a>
                         <hr class="navbar-divider">
-                        <a class="navbar-item" href="{% url 'magiclink:logout' %}?next=/">Logout</a>
+                        <a class="navbar-item" href="{% url 'magiclink:logout' %}?next=/">Log out</a>
                     </div>
                 </div>
                 {% else %}
                 <div class="navbar-item">
-                    <a href="{% url 'magiclink:login' %}" class="button is-white">
-                        <strong>Log in</strong>
-                    </a>
+                    <a href="{% url 'magiclink:login' %}" class="button is-primary">Log in</a>
                 </div>
                 {% endif %}
             </div>
@@ -64,8 +63,9 @@
                 const $target = document.getElementById(target);
 
                 // Toggle the "is-active" class on both the "navbar-burger" and the "navbar-menu"
-                el.classList.toggle('is-active');
-                $target.classList.toggle('is-active');
+                const isOpen = el.classList.toggle('is-active');
+                $target.classList.toggle('is-active', isOpen);
+                el.setAttribute('aria-expanded', String(isOpen));
 
             });
         });

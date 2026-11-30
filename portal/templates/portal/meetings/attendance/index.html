@@ -12,7 +12,7 @@ Your {{ target_semester }} Attendance
 {% endblock %}
 
 {% block content %}
-<section class="hero is-dark">
+<section class="hero page-header">
     <div class="hero-body">
         <div class="container">
             <h1 class="title is-1">
@@ -57,21 +57,21 @@ Your {{ target_semester }} Attendance
                                         {% if meeting_row.attendance.is_verified and meeting_row.attendance.credit == 0.5 %}
                                         <span class="tag is-warning is-light">HALF CREDIT</span>
                                         {% elif meeting_row.attendance.is_verified %}
-                                        <span class="tag is-success">ATTENDED</span>
+                                        <span class="tag is-success is-light">Attended</span>
                                         {% else %}
                                         <span class="tag is-warning">PENDING VERIFICATION</span>
                                         {% endif %}
                                     {% else %}
                                     {% if meeting_row.meeting.is_over %}
-                                    <span class="tag is-danger">NOT ATTENDED</span>
+                                    <span class="tag is-danger is-light">Not attended</span>
                                     {% elif meeting_row.meeting.is_ongoing %}
-                                    <span class="tag is-info">ONGOING</span>
+                                    <span class="tag is-info is-light">Ongoing</span>
                                     {% else %}
                                     <span class="tag">UPCOMING</span>
                                     {% endif %}
                                     {% endif %}
                                 {% else %}
-                                <span class="tag is-dark">ATTENDANCE NOT TAKEN</span>
+                                <span class="tag">Not taken</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -85,11 +85,11 @@ Your {{ target_semester }} Attendance
             <div class="column is-4">
                 <div class="box has-text-centered">
                     <div class="block">
-                        <h2 class="subtitle has-text-grey">Large/Small Groups</h2>
+                        <h2 class="subtitle has-text-weak">Large/Small Groups</h2>
                         <h1 class="title">{{ group_meetings_attended }} of {{ group_meetings_total }} attended</h1>
                     </div>
                     <div class="block">
-                        <h2 class="subtitle has-text-grey">Workshops</h2>
+                        <h2 class="subtitle has-text-weak">Workshops</h2>
                         <h1 class="title">{{ workshops_attended }} of {{ workshops_total }} attended</h1>
                     </div>
                 </div>

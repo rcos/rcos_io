@@ -2,7 +2,7 @@
 {% load portal_extras %}
 <div class="box">
     <h1 class="title is-4"><a href="{{ repository.url }}" target="_blank">{{ repository.owner.login }}/{{ repository.name }}</a>
-        <span class="tag" style="background-color: {{ repository.primaryLanguage.color }}">{{ repository.primaryLanguage.name }}</span>
+        <span class="tag"><span class="color-dot" style="background-color: {{ repository.primaryLanguage.color }}" aria-hidden="true"></span>{{ repository.primaryLanguage.name }}</span>
         <span class="tag is-warning">{{ repository.stargazerCount }} stars</span>
     </h1>
 

@@ -22,7 +22,7 @@
         <div class="block">
             <a class="is-block subtitle mb-0" href="{{ pitch.project.get_absolute_url }}{% active_semester_query %}">{{ pitch.project }}</a>
             
-            <small class="has-text-grey">{{ pitch.project.summary }}</small>
+            <small class="has-text-weak">{{ pitch.project.summary }}</small>
             
             <div>
                 {% for tag in pitch.project.tags.all %}
@@ -41,11 +41,11 @@
 
         </div>
         {% empty %}
-        <p class="has-text-grey">None have been pitched yet. Check back again soon.</p>
+        <p class="has-text-weak">None have been pitched yet. Check back again soon.</p>
         {% endfor %}
         </ul>
     </div>
-    <a href="{% url 'projects_index' %}?semester={{ active_semester.pk }}" class="button is-block is-link is-outlined mb-2">View All {{ active_semester }} Projects</a>
+    <a href="{% url 'projects_index' %}?semester={{ active_semester.pk }}" class="button is-fullwidth mb-2">View All {{ active_semester }} Projects</a>
     {% if can_create_project_check.passed %}
     <a 
         {% if can_create_project_check.passed %}
@@ -54,7 +54,7 @@
         disabled
         title="{{ can_create_project_check.fail_reason }} {{ can_create_project_check.fix }}"
         {% endif %}
-        class="button is-block is-success is-outlined"
+        class="button is-primary is-fullwidth"
     >Lead A Project</a>
     {% endif %}
 </div>

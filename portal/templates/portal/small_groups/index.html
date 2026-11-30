@@ -27,7 +27,7 @@ Small Groups | RCOS IO
             <div class="column is-one-third">
                 <div class="box" style="height: 100%">
                     <h2 class="title mb-1"><a href="{{ small_group.get_absolute_url }}">{{ small_group }}</a></h2>
-                    <p class="mb-3 has-text-grey">
+                    <p class="mb-3 has-text-weak">
                         <span class="icon">
                             <i class="fa-solid fa-location-dot"></i>
                         </span>
@@ -55,12 +55,12 @@ Small Groups | RCOS IO
             </div>
             {% empty %}
             <div class="column">
-                <p class="has-text-grey has-text-centered">We do not currently have small group data for <b>{{ target_semester }}</b>.</p>
+                <p class="has-text-weak has-text-centered">We do not currently have small group data for <b>{{ target_semester }}</b>.</p>
             </div>
             {% endfor %}
         </div>
         {% else %}
-        <p class="has-text-grey has-text-centered mt-5">Select a semester to view its Small Groups.</p>
+        <p class="has-text-weak has-text-centered mt-5">Select a semester to view its Small Groups.</p>
         {% endif %}
 
         {% if request.user.is_superuser %}

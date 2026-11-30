@@ -23,7 +23,7 @@
 </div>
 {% endif%}
 
-<section class="hero is-dark">
+<section class="hero page-header">
     <div class="hero-body">
         <div class="container">
             <div class="columns is-vcentered">
@@ -47,7 +47,7 @@
                             {% if request.user.is_authenticated and request.user.is_approved %}
                             <a href="mailto:{{ user.email }}">{{ user.email }}</a>
                             {% else %}
-                            <span class="has-text-grey">Login to view email.</span>
+                            <span class="has-text-weak">Login to view email.</span>
                             {% endif %}
                         </li>
                         <li>
@@ -70,13 +70,13 @@
                         <div class="column">
                             {% with user.discord_user as discord_user %}
                             {% if discord_user %}
-                            <small class="has-text-grey has-text-weight-semibold mb-2 is-block">Discord</small>
+                            <small class="has-text-weak has-text-weight-semibold mb-2 is-block">Discord</small>
                             <div class="is-flex is-align-items-center">
                                 <figure class="image is-32x32 mr-2">
                                     <img class="is-rounded" src="https://cdn.discordapp.com/avatars/{{ discord_user.id }}/{{ discord_user.avatar }}.png?size=32" alt="Discord avatar">
                                 </figure>
                                 <div class="is-size-5">
-                                    <span class="has-text-weight-bold">@{{ discord_user.username }}</span>{% if discord_user.discriminator != "0" %}<small class="has-text-grey">#{{ discord_user.discriminator }}</small>{% endif %}
+                                    <span class="has-text-weight-bold">@{{ discord_user.username }}</span>{% if discord_user.discriminator != "0" %}<small class="has-text-weak">#{{ discord_user.discriminator }}</small>{% endif %}
                                 </div>
                             </div>
                             {% endif %} 
@@ -85,7 +85,7 @@
                         {% endif %}
                         <div class="column">
                             {% if user.github_username %}
-                            <small class="has-text-grey has-text-weight-semibold mb-2 is-block">GitHub</small>
+                            <small class="has-text-weak has-text-weight-semibold mb-2 is-block">GitHub</small>
                             <div class="is-flex is-align-items-center">
                                 <figure class="image is-32x32 mr-2">
                                     <img class="is-rounded" src="https://github.com/{{ user.github_username }}.png?size=32" alt="GitHub avatar">
@@ -104,7 +104,7 @@
 </section>
 
 {% if target_semester %}
-<section class="hero is-light">
+<section class="hero band">
     <div class="hero-body">
         <div class="container">
             <h1 class="title">{{ target_semester }}</h1>
@@ -113,7 +113,7 @@
 </section>
 <section class="section">
     <div class="container">
-        <p class="has-text-gray">Detailed semester overview coming soon! <a href="?semester=">View full overview</a></p>
+        <p class="has-text-weak">Detailed semester overview coming soon! <a href="?semester=">View full overview</a></p>
     </div>
 </section>
 {% else %}
@@ -143,7 +143,7 @@
                         {% endif %}
 
                         {% if enrollment.is_mentor %}
-                        <span class="tag is-info">Mentor</span>
+                        <span class="tag is-info is-light">Mentor</span>
                         {% endif %}
                     </td>
                     <td>{{ enrollment.credits }}</td>
@@ -154,7 +154,7 @@
                         <span class="tag">Lead</span>
                         {% endif %}
                         {% else %}
-                        <span class="has-text-gray">-</span>
+                        <span class="has-text-weak">-</span>
                         {% endif %}
                     </td>
                     <td>

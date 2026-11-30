@@ -17,7 +17,7 @@ Meetings | RCOS IO
 {% block content %}
 <style>
     .fc-col-header-cell-cushion, .fc-daygrid-day-number {
-        color: black;
+        color: inherit;
         cursor: default;
     }
 </style>
@@ -31,13 +31,13 @@ Meetings | RCOS IO
                 <h2 class="title is-4">Ongoing</h2>
 
                 {% for meeting in ongoing_meetings %}
-                <div class="card mb-2 has-border-danger">
+                <div class="card mb-2">
                     <header class="card-header">
                         <p class="card-header-title is-size-4">
                             <a href="{{ meeting.get_absolute_url }}" class="is-flex-grow-1">
                                 {{ meeting.display_name }}
                             </a>
-                            <span class="tag" style="background-color: {{ meeting.color }}">{{ meeting.get_type_display }}</span>
+                            <span class="tag meeting-tag" style="background-color: {{ meeting.color }}">{{ meeting.get_type_display }}</span>
                         </p>
                     </header>
                     <div class="card-content">
@@ -58,7 +58,7 @@ Meetings | RCOS IO
                                 {% if meeting.room %}
                                 {{ meeting.room }}
                                 {% else %}
-                                <span class="has-text-grey">No room specified.</span>
+                                <span class="has-text-weak">No room specified.</span>
                                 {% endif %}
                             </li>
                             {% if meeting.host %}
@@ -76,7 +76,7 @@ Meetings | RCOS IO
                             </li>
                             {% endif %}
                         </ul>
-                        <small class="has-text-grey">{{ meeting.starts_at|naturaltime }}</small>
+                        <small class="has-text-weak">{{ meeting.starts_at|naturaltime }}</small>
                     </div>
                 </div>
                 {% endfor %}
@@ -93,7 +93,7 @@ Meetings | RCOS IO
                             <a href="{{ meeting.get_absolute_url }}" class="is-flex-grow-1">
                                 {{ meeting.display_name }}
                             </a>
-                            <span class="tag" style="background-color: {{ meeting.color }}">{{ meeting.get_type_display }}</span>
+                            <span class="tag meeting-tag" style="background-color: {{ meeting.color }}">{{ meeting.get_type_display }}</span>
                         </p>
                     </header>
                     <div class="card-content">
@@ -114,7 +114,7 @@ Meetings | RCOS IO
                                 {% if meeting.room %}
                                 {{ meeting.room }}
                                 {% else %}
-                                <span class="has-text-grey">No room specified.</span>
+                                <span class="has-text-weak">No room specified.</span>
                                 {% endif %}
                             </li>
                             {% if meeting.host %}
@@ -126,16 +126,16 @@ Meetings | RCOS IO
                             </li>
                             {% endif %}
                         </ul>
-                        <small class="has-text-grey">{{ meeting.starts_at|naturaltime }}</small>
+                        <small class="has-text-weak">{{ meeting.starts_at|naturaltime }}</small>
                     </div>
                 </div>
                 {% empty %}
-                <p class="has-text-grey">No upcoming meetings are currently scheduled! Check back again later.</p>
+                <p class="has-text-weak">No upcoming meetings are currently scheduled! Check back again later.</p>
                 {% endfor %}
                 
                 <div class="buttons mt-3">
                     <!-- {% if can_schedule_workshops_check.passed %}
-                    <a href="{% url 'schedule_workshop' %}{% active_semester_query %}" class="button is-success">
+                    <a href="{% url 'schedule_workshop' %}{% active_semester_query %}" class="button is-primary">
                         <span class="icon">
                             <i class="fa-regular fa-calendar-plus"></i>
                         </span>

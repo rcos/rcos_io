@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 {% comment %}
 Standalone on purpose: Django's default 500 handler renders this without a
 request or context processors, and the app may be failing (DB/Redis down).
@@ -9,18 +9,19 @@ Don't extend base.html or use template tags that touch the request, DB, or cache
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/logo-circle-red.png">
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" sizes="64x64" href="{% static 'portal/img/rcos-circle-red-64.png' %}">
     <title>500 | RCOS IO</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+    <link rel="stylesheet" href="{% static 'portal/css/rcos.css' %}">
 </head>
 
 <body>
-    <nav class="navbar is-danger" role="navigation" aria-label="main navigation">
+    <nav class="navbar is-rcos" role="navigation" aria-label="main navigation">
         <div class="container">
             <div class="navbar-brand">
                 <a class="navbar-item" href="/">
-                    <img style="border-radius: 5px;"
-                        src="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/pill-white.png" height="28" alt="RCOS logo">
+                    <img class="rcos-logo rcos-logo-light" src="{% static 'portal/img/rcos-pill-red.png' %}" width="69" height="28" alt="RCOS">
+                    <img class="rcos-logo rcos-logo-dark" src="{% static 'portal/img/rcos-pill-white.png' %}" width="69" height="28" alt="RCOS">
                 </a>
             </div>
         </div>
@@ -31,7 +32,7 @@ Don't extend base.html or use template tags that touch the request, DB, or cache
             <div class="container">
                 <h1 class="title">An Error Occurred</h1>
                 <h2 class="subtitle">Yikes! Something went wrong. It's been reported to the maintainers.</h2>
-                <a href="/" class="button is-danger">Go to homepage</a>
+                <a href="/" class="button is-primary">Go to homepage</a>
             </div>
         </section>
     </main>

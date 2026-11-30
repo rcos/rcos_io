@@ -23,7 +23,7 @@ Users | RCOS IO
 
         <div class="table-container">
             <table class="table is-fullwidth is-striped is-hoverable">
-                <caption class="has-text-grey">{{ user_rows|length }} results shown of {{ total_count }} total</caption>
+                <caption class="has-text-weak">{{ user_rows|length }} results shown of {{ total_count }} total</caption>
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -52,7 +52,7 @@ Users | RCOS IO
                                 {% endif %}
                                 
                                 {% if user_row.enrollment.is_mentor %}
-                                <span class="tag is-info">Mentor</span>
+                                <span class="tag is-info is-light">Mentor</span>
                                 {% endif %}
                             {% endif %}
                             {% if user_row.user.organization %}
@@ -71,7 +71,7 @@ Users | RCOS IO
                             {% endif %}
                             {% endif %}
                             {% else %}
-                            <span class="has-text-grey">-</span>
+                            <span class="has-text-weak">-</span>
                             {% endif %}
                         </td>
                         <td>{{ user_row.enrollment.credits }}</td>
@@ -91,7 +91,7 @@ Users | RCOS IO
         </div>
 
         {% if user_rows|length == 0 %}
-        <p class="has-text-centered has-text-grey">
+        <p class="has-text-centered has-text-weak">
             No users found.
         </p>
         {% endif %}

@@ -6,7 +6,7 @@
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <section class="section">
     <div class="container">
-        <h1 class="title">Login to RCOS IO</h1>
+        <h1 class="title">Log in to RCOS IO</h1>
 
         <div class="columns">
             <div class="column">
@@ -25,26 +25,26 @@
                     <div class="field">
                         <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-action="login"></div>
                     </div>
-                    <button type="submit" class="button is-dark">Send login email</button>
+                    <button type="submit" class="button is-primary">Send login email</button>
                     {% if debug %}
-                    <button type="submit" class="button is-dark is-outlined" formaction="{% url 'impersonate' %}">Login (admin)</button>
+                    <button type="submit" class="button" formaction="{% url 'impersonate' %}">Login (admin)</button>
                     {% endif %}
                 </form>
             </div>
             <div class="column">
                 <h3 class="subtitle">Already signed in before and linked accounts?</h3>
 
-                <a class="is-block is-medium button is-dark mb-2" href="{% url 'github_flow' %}">
+                <a class="button is-fullwidth mb-2" href="{% url 'github_flow' %}">
                     <span class="icon">
                         <i class="fa-brands fa-github"></i>
                     </span>
-                    <span>GitHub Login</span>
+                    <span>Log in with GitHub</span>
                 </a>
-                <a class="is-block is-medium button is-dark mb-2" href="{% url 'discord_flow' %}">
+                <a class="button is-fullwidth mb-2" href="{% url 'discord_flow' %}">
                     <span class="icon">
                         <i class="fa-brands fa-discord"></i>
                     </span>
-                    <span>Discord Login</span>
+                    <span>Log in with Discord</span>
                 </a>
             </div>
         </div>

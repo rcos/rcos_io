@@ -27,7 +27,7 @@
 </div>
 {% endif%}
 
-<section class="hero is-dark">
+<section class="hero page-header">
     <div class="hero-body">
         <div class="container">
             <div class="columns is-vcentered">
@@ -51,7 +51,7 @@
 
             {% if project.description %}
             <div class="content">
-                <blockquote class="has-background-dark">
+                <blockquote>
                     <em>{{ project.description }}</em>
                 </blockquote>
             </div>
@@ -65,7 +65,7 @@
 </section>
 
 {% if target_semester %}
-<section class="hero is-light">
+<section class="hero band">
     <div class="hero-body">
         <div class="container">
             <h1 class="title">{{ target_semester }} Team</h1>
@@ -110,27 +110,27 @@
         </div>       
 
         {% if target_semester_enrollments|length == 0 %}
-        <p class="has-text-grey"><b>{{ project }}</b> has no team for <b>{{ target_semester }}</b>!</p>
+        <p class="has-text-weak"><b>{{ project }}</b> has no team for <b>{{ target_semester }}</b>!</p>
         {% endif %}
 
         {% project_documents project target_semester as project_docs %}
-        <div id="documents">
+        <div id="documents" class="buttons">
             {% if project_docs.pitch %}
-            <a href="{{ project_docs.pitch.url }}" class="button is-link" target="_blank"><span class="icon">🔗</span><span>Pitch Slides</span></a>
+            <a href="{{ project_docs.pitch.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Pitch Slides</span></a>
             {% elif is_owner_or_lead and target_semester.is_active %}
-            <a class="button is-warning" href="{% url 'projects_add_pitch' project.slug %}">Submit Project Pitch Slides</a>
+            <a class="button is-primary" href="{% url 'projects_add_pitch' project.slug %}">Submit Project Pitch Slides</a>
             {% endif %}
             {% if project_docs.proposal %}
-            <a href="{{ project_docs.proposal.url }}" class="button is-link" target="_blank"><span class="icon">🔗</span><span>Proposal</span></a>
+            <a href="{{ project_docs.proposal.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Proposal</span></a>
             {% endif %}
             {% if project_docs.presentation %}
-            <a href="{{ project_docs.presentation.url }}" class="button is-link" target="_blank"><span class="icon">🔗</span><span>Final Presentation</span></a>
+            <a href="{{ project_docs.presentation.url }}" class="button" target="_blank" rel="noopener"><span class="icon"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span>Final Presentation</span></a>
             {% endif %}
         </div>
     </div>
 </section>
 {% else %}
-<section class="hero is-light">
+<section class="hero band">
     <div class="hero-body">
         <div class="container">
             <h1 class="title">Teams</h1>
@@ -143,13 +143,13 @@
         <h2 class="subtitle"><a href="?semester={{ semester.id }}">{{ semester }}</a></h2>
         {% include "portal/projects/sections/team.html" %}
         {% empty %}
-        <p class="has-text-grey"><b>{{ project }}</b> has not formed any teams yet!</p>
+        <p class="has-text-weak"><b>{{ project }}</b> has not formed any teams yet!</p>
         {% endfor %}
     </div>
 </section>
 {% endif %}
 
-<section class="hero is-light">
+<section class="hero band">
     <div class="hero-body">
         <div class="container">
             <h1 class="title">Repositor{{ repositories|length|pluralize:"y,ies" }}</h1>
@@ -161,7 +161,7 @@
         {% for repository in repositories %}
             {% include "./sections/repository.html" %}
         {% empty %}
-        <p class="has-text-grey"><b>{{ project }}</b> has no source code repositories listed yet!</p>
+        <p class="has-text-weak"><b>{{ project }}</b> has no source code repositories listed yet!</p>
         {% endfor %}
         
         {% if request.user.is_superuser %}

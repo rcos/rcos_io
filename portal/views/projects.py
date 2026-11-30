@@ -272,7 +272,7 @@ def edit_project(request: HttpRequest, slug: str) -> HttpResponse:
                         ProjectRepository.objects.get_or_create(
                             url=url, project=project
                         )
-                    except:
+                    except Exception:
                         messages.warning(request, f"Couldn't add repository '{url}'")
                 else:
                     messages.warning(

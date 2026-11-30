@@ -1,72 +1,33 @@
-{% load portal_extras %}
+{% load portal_extras static %}
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <link rel="icon" href="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/logo-circle-red.png">
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/png" sizes="64x64" href="{% static 'portal/img/rcos-circle-red-64.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'portal/img/rcos-circle-red-180.png' %}">
     <title>{% block title %}RCOS IO{% endblock %}</title>
     {% block ogp %}{% endblock %}
     <meta name="description" content="The Rensselaer Center for Open Source website.">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+    <link rel="preload" href="{% static 'portal/fonts/ibm-plex-sans-latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{% static 'portal/fonts/ibm-plex-sans-latin-600-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{% static 'portal/css/rcos.css' %}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.0/css/all.min.css" integrity="sha512-9xKTRVabjVeZmc+GUW8GgSmcREDunMM+Dt/GrzchfN8tkwHizc5RP4Ok/MXFFy5rIjJjzhndFScTceq5e6GvVQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-
-    <style>
-        body {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        main {
-            flex: 1;
-        } 
-        
-        #main-attendance-box .title {
-            padding: 5rem 0;
-            font-size: 15rem;
-        }
-
-        #pinned-attendance-box {
-            position: fixed;
-            top: 60px;
-            right: 60px;
-            z-index: 10;
-            opacity: 0;
-            transition: opacity 0.15s ease-in-out;
-        }
-
-        #pinned-attendance-box.is-shown {
-            opacity: 1;
-        }
-
-        #pinned-attendance-box .title {
-            font-size: 5rem;
-        }
-
-        .messages {
-            position: fixed;
-            right: 0;
-            top: 1rem;
-            z-index: 100;
-        }
-
-        .messages .notification {
-            width: 25rem;
-            max-width: calc(100vw - 2rem);
-        }
-    </style>
 </head>
 
 <body class="has-navbar-fixed-top">
+    <a class="skip-link" href="#main">Skip to content</a>
     {% include "portal/includes/navbar.html" %}
     
     {% if messages %}
     <div class="messages">
         {% for message in messages %}
-        <div class="notification {{ message.tags }} mb-1 dissmissable" role="status">
+        <div class="notification {{ message.tags }} dissmissable" role="status">
             <button class="delete" aria-label="Dismiss"></button>
             {{ message }}
         </div>
@@ -74,7 +35,7 @@
     </div>
     {% endif %}
 
-    <main>
+    <main id="main" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
     

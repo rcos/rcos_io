@@ -5,7 +5,7 @@
 <div class="columns">
     {% if small_group %}
     <div class="column">
-        <small class="has-text-grey">Your Small Group Mentors</small>
+        <small class="has-text-weak">Your Small Group Mentors</small>
         <ul>
             {% for mentor in small_group.mentors.all %}
             <li><a href="{{ mentor.get_absolute_url }}{% active_semester_query %}">{{ mentor }}</a></li>
@@ -15,7 +15,7 @@
     {% endif %}
 
     <div class="column">
-        <small class="has-text-grey">Coordinators & Faculty Advisors</small>
+        <small class="has-text-weak">Coordinators & Faculty Advisors</small>
         <ul>
             {% for enrollment in semester_admins %}
             <li>

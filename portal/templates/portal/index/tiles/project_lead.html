@@ -1,5 +1,5 @@
 {% load portal_extras %}
-<h4 class="is-size-4 has-text-grey">Your Project</h4>
+<h4 class="is-size-4 has-text-weak">Your Project</h4>
 <h2 class="is-size-2 has-text-weight-medium">{{ enrollment.project }}</h2>
     
 <div class="content">
@@ -14,7 +14,7 @@
 {% project_documents enrollment.project active_semester as project_docs %}
 
 {% if project_docs.pitch %}
-<a href="{{ project_docs.pitch.url }}" target="_blank" class="button is-link mb-2">View Project Pitch</a>
+<a href="{{ project_docs.pitch.url }}" target="_blank" class="button mb-2">View Project Pitch</a>
 {% else %}
 <a href="{% url 'projects_add_pitch' enrollment.project.slug %}" class="button mb-2">Submit Project Pitch</a>
 {% endif %}
@@ -37,4 +37,4 @@
     </tbody>
 </table>
 
-<a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-info">Manage Team</a>
+<a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-primary">Manage Team</a>

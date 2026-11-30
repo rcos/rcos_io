@@ -143,7 +143,7 @@ def import_submitty_enrollments(request):
                     logger.info(
                         "Created" if is_new else "Updated", "enrollment", enrollment
                     )
-                except:
+                except Exception:
                     pass
     else:
         form = SemesterCSVUploadForm()
@@ -228,7 +228,7 @@ def import_submitty_teams(request):
                     logger.info(
                         "Created" if is_new else "Updated", "enrollment", enrollment
                     )
-                except:
+                except Exception:
                     pass
             messages.success(request, "Successfully imported projects and teams!")
     else:

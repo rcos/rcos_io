@@ -10,7 +10,7 @@
 <meta property="og:image" content="https://raw.githubusercontent.com/rcos/rcos-branding/master/img/lockup-red.png" />
 {% endblock %}
 
-<section class="hero is-dark">
+<section class="hero page-header">
     <div class="hero-body">
         <div class="container">
             <h1 class="title is-1">Your Dashboard</h1>
@@ -22,15 +22,15 @@
 <section class="section">
     <div class="container">
         
-        <div class="tile is-ancestor is-vertical">
-            {% if request.user.is_approved %}
-            <div class="tile is-child">
-                {% include "./tiles/deadlines.html" %}
-            </div>
-            {% endif %}
-            <div class="tile is-parent">
-                <div class="tile is-vertical is-parent">
-                    <div class="tile box is-child is-flex  is-flex-direction-column">
+        {% if request.user.is_approved %}
+        <div class="block">
+            {% include "./tiles/deadlines.html" %}
+        </div>
+        {% endif %}
+
+        <div class="columns">
+            <div class="column is-7-desktop">
+                <div class="box is-flex is-flex-direction-column" style="height: 100%;">
                         {% if active_semester %}
                             {% if request.user.is_approved %}
                                 {% if enrollment %}
@@ -55,21 +55,19 @@
                             {% include "./tiles/not_approved.html" %}
                             {% endif %}
                         {% else %}
-                            <p class="has-text-grey">When a semester starts, you'll be able to access useful information on this dashboard!</p>
+                            <p class="has-text-weak">When a semester starts, you'll be able to access useful information on this dashboard!</p>
                         {% endif %}
-                    </div>
                 </div>
-    
-                <div class="tile is-vertical is-parent">
-                        <div class="tile is-child box">
-                            {% include "./tiles/support.html" %}
-                        </div>
-                        <div class="tile is-child box">
-                            {% include "./tiles/meetings.html" %}
-                        </div>
+            </div>
+
+            <div class="column is-5-desktop">
+                <div class="box">
+                    {% include "./tiles/support.html" %}
+                </div>
+                <div class="box">
+                    {% include "./tiles/meetings.html" %}
                 </div>
             </div>
         </div>
-
     </div>
 </section>

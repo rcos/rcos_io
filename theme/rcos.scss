@@ -1,0 +1,464 @@
+// RCOS IO theme — Bulma 1.0.4 compiled with RCOS settings, plus a thin layer of
+// portal components. Build with `make theme`; output: portal/static/portal/css/rcos.css.
+//
+// Colour, type scale and radii go through Bulma's Sass so it can compute
+// accessible text colours ("inverts") and the dark-mode palette for each hue.
+// Everything else is plain CSS custom properties and classes below.
+
+@use "bulma/sass" with (
+  // Neutrals: a cool grey with a little less saturation than Bulma's default.
+  $scheme-h: 220,
+  $scheme-s: 12%,
+
+  // Brand + status colours.
+  $primary: #d6202a, // the red sampled from the RCOS logo
+  $link: hsl(221, 68%, 44%), // inline links and focus ring: blue, so links never read as errors
+  $info: hsl(205, 76%, 39%),
+  $success: hsl(146, 63%, 30%),
+  $warning: hsl(40, 96%, 50%),
+  $danger: hsl(349, 78%, 41%),
+
+  // Type: IBM Plex (OFL), self-hosted. Plex Mono for codes and numbers that people read aloud.
+  $family-primary: '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  $family-code: '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+
+  // A calmer scale than Bulma's default (3rem → 0.75rem).
+  $size-1: 2.5rem,
+  $size-2: 2rem,
+  $size-3: 1.75rem,
+  $size-4: 1.375rem,
+  $size-5: 1.125rem,
+  $size-6: 1rem,
+  $size-7: 0.8125rem,
+
+  $radius-small: 0.25rem,
+  $radius: 0.375rem,
+  $radius-medium: 0.5rem,
+  $radius-large: 0.5rem
+);
+
+// ---------------------------------------------------------------------------
+// Fonts
+// ---------------------------------------------------------------------------
+
+$latin: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+$latin-ext: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+
+@each $weight in 400, 500, 600, 700 {
+  @each $style in normal, italic {
+    @each $subset, $range in ("latin": $latin, "latin-ext": $latin-ext) {
+      @font-face {
+        font-family: "IBM Plex Sans";
+        font-style: $style;
+        font-weight: $weight;
+        font-display: swap;
+        src: url("../fonts/ibm-plex-sans-#{$subset}-#{$weight}-#{$style}.woff2") format("woff2");
+        unicode-range: $range;
+      }
+    }
+  }
+}
+
+@each $weight in 400, 500, 600 {
+  @font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: $weight;
+    font-display: swap;
+    src: url("../fonts/ibm-plex-mono-latin-#{$weight}-normal.woff2") format("woff2");
+    unicode-range: $latin;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Runtime tokens (both colour schemes)
+// ---------------------------------------------------------------------------
+
+:root {
+  --bulma-body-line-height: 1.5;
+  --bulma-title-weight: 600;
+  --bulma-title-line-height: 1.2;
+  --bulma-title-color: var(--bulma-text-strong);
+  --bulma-subtitle-weight: 400;
+  --bulma-subtitle-line-height: 1.4;
+  --bulma-subtitle-color: var(--bulma-text);
+  --bulma-strong-weight: 600;
+
+  // One elevation: a hairline plus a soft drop. Surfaces are separated by borders first.
+  --bulma-shadow: 0 1px 2px hsla(var(--bulma-scheme-h), 20%, 10%, 0.06), 0 0 0 1px var(--bulma-border-weak);
+  --bulma-box-shadow: var(--bulma-shadow);
+  --bulma-card-shadow: var(--bulma-shadow);
+  --bulma-box-padding: 1.5rem;
+  --bulma-card-radius: var(--bulma-radius-large);
+  --bulma-box-radius: var(--bulma-radius-large);
+
+  --bulma-navbar-height: 3.5rem;
+  --bulma-navbar-item-img-max-height: 1.75rem;
+
+  --bulma-section-padding: 2.5rem 1.5rem;
+  --bulma-section-padding-desktop: 3rem 3rem;
+
+  --bulma-tag-radius: var(--bulma-radius-small);
+  --bulma-tag-weight: 500;
+
+  // Portal tokens
+  --rcos-focus-ring: 0 0 0 2px var(--bulma-scheme-main), 0 0 0 4px var(--bulma-link-text);
+  --rcos-header-bg: var(--bulma-scheme-main-bis);
+  --rcos-z-pinned: 10;
+  --rcos-z-messages: 100;
+}
+
+// Weak text (captions, meta, subtitles) a touch stronger than Bulma's default so it
+// clears 4.5:1 on the tinted header and band surfaces in both schemes.
+:root {
+  --bulma-text-weak-l: 44%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bulma-text-weak-l: 58%;
+  }
+}
+
+[data-theme=light],
+.theme-light {
+  --bulma-text-weak-l: 44%;
+}
+
+[data-theme=dark],
+.theme-dark {
+  --bulma-text-weak-l: 58%;
+}
+
+// FullCalendar declares its variables on .fc (injected after this sheet), so match it with higher specificity.
+.fc.fc {
+  --fc-border-color: var(--bulma-border-weak);
+  --fc-page-bg-color: var(--bulma-scheme-main);
+  --fc-neutral-bg-color: var(--bulma-scheme-main-bis);
+  --fc-list-event-hover-bg-color: var(--bulma-scheme-main-ter);
+  --fc-today-bg-color: hsla(var(--bulma-link-h), var(--bulma-link-s), 50%, 0.08);
+  --fc-button-text-color: var(--bulma-text-strong);
+  --fc-button-bg-color: var(--bulma-scheme-main);
+  --fc-button-border-color: var(--bulma-border);
+  --fc-button-hover-bg-color: var(--bulma-scheme-main-bis);
+  --fc-button-hover-border-color: var(--bulma-border-hover, var(--bulma-border));
+  --fc-button-active-bg-color: var(--bulma-scheme-main-ter);
+  --fc-button-active-border-color: var(--bulma-border);
+}
+
+// ---------------------------------------------------------------------------
+// Base
+// ---------------------------------------------------------------------------
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  flex: 1;
+}
+
+a:not(.button):not(.navbar-item):not(.dropdown-item):not(.pagination-link):not(.pagination-previous):not(.pagination-next):not(.card-footer-item):not(.tag) {
+  text-underline-offset: 0.15em;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// Visible keyboard focus everywhere, never on mouse click.
+:focus-visible {
+  outline: none;
+  box-shadow: var(--rcos-focus-ring) !important;
+  border-radius: var(--bulma-radius-small);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 1000;
+  padding: 0.5rem 1rem;
+  background: var(--bulma-scheme-main);
+  color: var(--bulma-link-text);
+  border-radius: var(--bulma-radius);
+
+  &:focus {
+    top: 0.75rem;
+  }
+}
+
+// Bulma pulls a subtitle tight against its title; give it a little air.
+.title:not(.is-spaced) + .subtitle {
+  margin-top: 0.5rem;
+}
+
+.hero .title:not(.is-spaced) + .subtitle {
+  margin-top: 0.75rem;
+}
+
+// Numbers line up in tables, stats and dates.
+.table td,
+.level .title,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.has-text-weak {
+  color: var(--bulma-text-weak) !important;
+}
+
+// Small uppercase label above a value (stats, deadlines, card meta).
+.heading {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bulma-text-weak);
+}
+
+// ---------------------------------------------------------------------------
+// Navbar: neutral chrome, the logo carries the brand, the active page gets a red rule.
+// ---------------------------------------------------------------------------
+
+.navbar.is-rcos {
+  border-bottom: 1px solid var(--bulma-border-weak);
+
+  .navbar-brand .navbar-item {
+    padding-right: 1.25rem;
+  }
+
+  .navbar-start > .navbar-item {
+    font-weight: 500;
+    color: var(--bulma-text);
+
+    &:hover {
+      color: var(--bulma-text-strong);
+      background: var(--bulma-scheme-main-bis);
+    }
+
+    &.is-active {
+      color: var(--bulma-text-strong);
+      background: transparent;
+      box-shadow: inset 0 -2px 0 var(--bulma-primary);
+    }
+  }
+}
+
+// In the collapsed (touch) menu, mark the active page with a tint instead of an underline.
+@media screen and (max-width: 1023px) {
+  .navbar.is-rcos .navbar-start > .navbar-item.is-active {
+    box-shadow: none;
+    background: var(--bulma-scheme-main-bis);
+    font-weight: 600;
+  }
+}
+
+.rcos-logo {
+  display: block;
+  height: 1.75rem;
+  width: auto;
+}
+
+// The white mark is for dark grounds; the red one for light.
+.rcos-logo-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .rcos-logo-light {
+    display: none;
+  }
+
+  .rcos-logo-dark {
+    display: block;
+  }
+}
+
+[data-theme=light] .rcos-logo-light,
+[data-theme=dark] .rcos-logo-dark {
+  display: block;
+}
+
+[data-theme=light] .rcos-logo-dark,
+[data-theme=dark] .rcos-logo-light {
+  display: none;
+}
+
+// ---------------------------------------------------------------------------
+// Page header (replaces dark heroes) and bands (replaces light heroes)
+// ---------------------------------------------------------------------------
+
+.hero.page-header {
+  background: var(--rcos-header-bg);
+  border-bottom: 1px solid var(--bulma-border-weak);
+
+  .hero-body {
+    padding: 2.5rem 1.5rem 2rem;
+  }
+
+  .title {
+    margin-bottom: 0.5rem;
+  }
+
+  .subtitle {
+    color: var(--bulma-text-weak);
+  }
+
+  blockquote {
+    max-width: 48rem;
+    margin-top: 1rem;
+    padding: 0 0 0 1rem;
+    border-left: 3px solid var(--bulma-border);
+    background: transparent;
+    color: var(--bulma-text);
+  }
+}
+
+.hero.band {
+  background: var(--bulma-scheme-main-bis);
+  border-top: 1px solid var(--bulma-border-weak);
+  border-bottom: 1px solid var(--bulma-border-weak);
+
+  .hero-body {
+    padding: 2rem 1.5rem;
+  }
+}
+
+// The public splash keeps the one big brand-red moment.
+.hero.splash .title {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  letter-spacing: -0.02em;
+  max-width: 22ch;
+}
+
+.hero.splash .subtitle {
+  max-width: 42rem;
+}
+
+// ---------------------------------------------------------------------------
+// Tables: readable lists with a quiet header.
+// ---------------------------------------------------------------------------
+
+.table {
+  th {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bulma-text-weak);
+    white-space: nowrap;
+  }
+
+  caption {
+    caption-side: bottom;
+    padding-top: 0.75rem;
+    text-align: left;
+    font-size: 0.8125rem;
+    color: var(--bulma-text-weak);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tags
+// ---------------------------------------------------------------------------
+
+// Meeting types: fixed pastel fills, so the text is fixed dark in both schemes.
+.tag.meeting-tag {
+  color: hsl(220, 15%, 12%);
+}
+
+// A coloured dot before a label (repository language).
+.color-dot {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.375rem;
+  border-radius: 9999px;
+  vertical-align: baseline;
+  box-shadow: 0 0 0 1px var(--bulma-border-weak);
+}
+
+// ---------------------------------------------------------------------------
+// Flash messages
+// ---------------------------------------------------------------------------
+
+.messages {
+  position: fixed;
+  right: 1rem;
+  top: calc(var(--bulma-navbar-height) + 1rem);
+  z-index: var(--rcos-z-messages);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  .notification {
+    width: 25rem;
+    max-width: calc(100vw - 2rem);
+    margin: 0;
+    box-shadow: 0 8px 24px hsla(var(--bulma-scheme-h), 20%, 10%, 0.16);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Attendance codes: projected on a screen and read aloud.
+// ---------------------------------------------------------------------------
+
+.attendance-code {
+  font-family: var(--bulma-family-code);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+#main-attendance-box .title {
+  padding: 4rem 0;
+  font-size: clamp(5rem, 18vw, 15rem);
+  line-height: 1;
+}
+
+#pinned-attendance-box {
+  position: fixed;
+  top: calc(var(--bulma-navbar-height) + 1rem);
+  right: 1rem;
+  z-index: var(--rcos-z-pinned);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-in-out;
+
+  &.is-shown {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .title {
+    font-size: 4rem;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Footer
+// ---------------------------------------------------------------------------
+
+.footer {
+  padding: 2rem 1.5rem;
+  border-top: 1px solid var(--bulma-border-weak);
+  font-size: 0.875rem;
+  color: var(--bulma-text-weak);
+}
+
+// ---------------------------------------------------------------------------
+// Motion
+// ---------------------------------------------------------------------------
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

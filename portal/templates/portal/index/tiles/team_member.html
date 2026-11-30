@@ -1,4 +1,4 @@
-<h4 class="is-size-4 has-text-grey">Your Project</h4>
+<h4 class="is-size-4 has-text-weak">Your Project</h4>
 <h2 class="is-size-2 has-text-weight-medium">{{ enrollment.project }}</h2>
 
 <div class="block">
@@ -33,4 +33,4 @@
     </table>
 </div>
 
-<a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-info">View Project Page</a>
+<a href="{% url 'projects_detail' enrollment.project.slug %}?semester={{ active_semester.pk }}" class="button is-primary">View Project Page</a>

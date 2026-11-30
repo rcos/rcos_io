@@ -1,7 +1,7 @@
 {% if meeting.is_check_in_enabled and attendance.submitted_by == attendance.user %}
-<small class="is-block has-text-grey">In: {{ attendance.checked_in_at|date:"g:i a"|default:"-" }}</small>
-<small class="is-block has-text-grey">Out: {{ attendance.checked_out_at|date:"g:i a"|default:"-" }}</small>
+<small class="is-block has-text-weak">In: {{ attendance.checked_in_at|date:"g:i a"|default:"-" }}</small>
+<small class="is-block has-text-weak">Out: {{ attendance.checked_out_at|date:"g:i a"|default:"-" }}</small>
 {% if attendance.credit == 0.5 %}<span class="tag is-warning is-light">Half credit</span>{% endif %}
 {% else %}
-<small class="has-text-grey">{{ attendance.created_at|date:"n/j g:i a" }}</small>
+<small class="has-text-weak">{{ attendance.created_at|date:"n/j g:i a" }}</small>
 {% endif %}

@@ -139,3 +139,5 @@ fake.py
 *.rdb
 db.json
 portal/.DS_Store
+# Theme build
+theme/node_modules/

@@ -24,7 +24,7 @@ Projects | RCOS IO
 
         <div class="table-container">
             <table class="table is-fullwidth is-striped is-hoverable">
-                <caption class="has-text-grey">{{ projects_rows|length }} results shown of {{ total_count }} total</caption>
+                <caption class="has-text-weak">{{ projects_rows|length }} results shown of {{ total_count }} total</caption>
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -103,7 +103,7 @@ Projects | RCOS IO
         </div>
 
         {% if projects_rows|length == 0 %}
-        <p class="has-text-centered has-text-grey">
+        <p class="has-text-centered has-text-weak">
             No projects found.
         </p>
         {% endif %}

@@ -36,7 +36,7 @@
                 <span class="tag is-warning">Attendance Awaiting Verification</span>
             {% endif %}
         </h1>
-        <h2 class="subtitle is-4">{{ meeting.get_type_display }} Meeting <small class="has-text-grey">{{ meeting.starts_at|naturaltime }}</small></h2>
+        <h2 class="subtitle is-4">{{ meeting.get_type_display }} Meeting <small class="has-text-weak">{{ meeting.starts_at|naturaltime }}</small></h2>
 
         <div class="columns">
             <div class="column">
@@ -49,7 +49,7 @@
                             {% if meeting.room %}
                             {{ meeting.room }}
                             {% else %}
-                            <span class="has-text-grey">No room specified.</span>
+                            <span class="has-text-weak">No room specified.</span>
                             {% endif %}
                         </li>
                         <li class="mb-2">
@@ -91,13 +91,13 @@
                         {% if meeting.description_markdown %}
                         {{ meeting.description_markdown|markdownify }}
                         {% else %}
-                        <span class="has-text-grey">No description provided.</span>
+                        <span class="has-text-weak">No description provided.</span>
                         {% endif %}
                     </div>
                 </div>
 
                 {% if request.user.is_authenticated and request.user.is_rpi and meeting.is_check_in_enabled %}
-                    <p class="has-text-grey mb-3">
+                    <p class="has-text-weak mb-3">
                         This meeting has check-in: submit the check-in code within 15 minutes of the start and the check-out code at the end for full credit. One code alone is half credit.
                         {% if user_attendance and user_attendance.submitted_by == user_attendance.user %}
                         <br>Checked in: {{ user_attendance.checked_in_at|date:"g:i a"|default:"no" }} · Checked out: {{ user_attendance.checked_out_at|date:"g:i a"|default:"no" }}
@@ -108,9 +108,9 @@
                     {% crispy submit_attendance_form %}
                 {% elif request.user.is_authenticated and request.user.is_rpi and not user_attendance %}
                     {% if meeting.is_upcoming %}
-                    <small class="has-text-grey">Attendance can be submitted here during the meeting. <a href="#" onclick="window.location.reload()">Refresh</a> the page when the meeting starts.</small>
+                    <small class="has-text-weak">Attendance can be submitted here during the meeting. <a href="#" onclick="window.location.reload()">Refresh</a> the page when the meeting starts.</small>
                     {% elif meeting.is_over %}
-                    <small class="has-text-grey">The meeting has ended and attendance can no longer be submitted.</small>
+                    <small class="has-text-weak">The meeting has ended and attendance can no longer be submitted.</small>
                     {% endif %}
                 {% endif %}
             </div>
@@ -156,7 +156,7 @@
 </section>
 
 {% if can_manage_attendance %}
-    <section class="hero is-light" id="attendance-hero">
+    <section class="hero band" id="attendance-hero">
         <div class="hero-body">
             <div class="container">
                 <h1 class="title">Attendance</h1>
@@ -181,32 +181,32 @@
                     {% if check_in_code %}
                     <details>
                         <summary>Check-in Code</summary>
-                        <h1 class="title">{{ check_in_code }}</h1>
+                        <h1 class="title attendance-code">{{ check_in_code }}</h1>
                     </details>
-                    <p class="has-text-grey">Accepted until 15 minutes after the start. The check-out code will appear here 10 minutes before the meeting ends.</p>
+                    <p class="has-text-weak">Accepted until 15 minutes after the start. The check-out code will appear here 10 minutes before the meeting ends.</p>
                     {% endif %}
                     {% if code %}
                     <details>
                         <summary>{% if meeting.is_check_in_enabled %}Check-out Code{% else %}Attendance Code{% endif %}</summary>
-                        <h1 class="title">{{ code }}</h1>
+                        <h1 class="title attendance-code">{{ code }}</h1>
                     </details>
                     {% endif %}
                     {% if not target_small_group and meeting.type == "small_group" %}
-                    <p class="has-text-grey">Do not show this during Small Group meetings. Use your Small Group's.</p>
+                    <p class="has-text-weak">Do not show this during Small Group meetings. Use your Small Group's.</p>
                     {% endif %}
                     {% if meeting.is_over %}
-                    <p class="has-text-grey">The meeting has ended, but this code is still accepted for a short time.</p>
+                    <p class="has-text-weak">The meeting has ended, but this code is still accepted for a short time.</p>
                     {% endif %}
                     {% if not meeting.is_check_in_enabled or check_in_code %}
                     <form method="post" action="{% url 'extend_meeting' meeting.pk %}" class="mt-3">
                         {% csrf_token %}
                         {% if target_small_group %}<input type="hidden" name="small_group" value="{{ target_small_group.pk }}">{% endif %}
-                        <p class="has-text-grey mb-2">Meeting ends at {{ meeting.ends_at|time:"g:i A" }}</p>
+                        <p class="has-text-weak mb-2">Meeting ends at {{ meeting.ends_at|time:"g:i A" }}</p>
                         <button type="submit" class="button is-small">+15 min</button>
                     </form>
                     {% endif %}
                 {% else %}
-                    <p class="has-text-grey">
+                    <p class="has-text-weak">
                         {% if meeting.is_upcoming %}
                         The attendance code will be displayed here when the meeting starts.
                         <a href="#" onclick="window.location.reload()">Refresh</a> the page when the meeting starts.
@@ -222,21 +222,21 @@
             </div>
 
             {% if code or check_in_code %}
-            <div class="notification is-dark attendance-box block" id="pinned-attendance-box">
+            <div class="box attendance-box" id="pinned-attendance-box">
                 {% if check_in_code %}
                 <details>
                     <summary>Check-in Code</summary>
-                    <h1 class="title">{{ check_in_code }}</h1>
+                    <h1 class="title attendance-code">{{ check_in_code }}</h1>
                 </details>
                 {% endif %}
                 {% if code %}
                 <details>
                     <summary>{% if meeting.is_check_in_enabled %}Check-out Code{% else %}Attendance Code{% endif %}</summary>
-                    <h1 class="title">{{ code }}</h1>
+                    <h1 class="title attendance-code">{{ code }}</h1>
                 </details>
                 {% endif %}
                 {% if not target_small_group and meeting.type == "small_group" %}
-                <p class="has-text-grey">Do not show this during Small Group meetings. Use your Small Group's.</p>
+                <p class="has-text-weak">Do not show this during Small Group meetings. Use your Small Group's.</p>
                 {% endif %}
             </div>
             {% endif %}
@@ -293,7 +293,7 @@
                                 </td>
                                 <td>
                                     <a class="is-block" href="{{ attendance.user.get_absolute_url }}?semester={{ meeting.semester.pk }}">{{ attendance.user }}</a>
-                                    {% if attendance.submitted_by and attendance.submitted_by != attendance.user %}<small class="is-block has-text-grey">Submitted by <a href="{{ attendance.submitted_by.get_absolute_url }}"">{{ attendance.submitted_by }}</a></small>{% endif %}
+                                    {% if attendance.submitted_by and attendance.submitted_by != attendance.user %}<small class="is-block has-text-weak">Submitted by <a href="{{ attendance.submitted_by.get_absolute_url }}"">{{ attendance.submitted_by }}</a></small>{% endif %}
                                 </td>
                                 <td>
                                     {% include "portal/meetings/attendance/times.html" %}
@@ -384,7 +384,7 @@
                         <input type="text" id="grade-column" name="grade_column" value="grade1" required placeholder="e.g. grade1" class="input">
                     </div>
                     <div class="control">
-                        <button type="submit" class="button is-info is-light">Export Attendance in Submitty Format (.csv)</button>
+                        <button type="submit" class="button">Export Attendance in Submitty Format (.csv)</button>
                     </div>
                 </div>
                 <p class="help">Must match the column name shown in the Submitty gradeable's grading table.</p>
@@ -400,13 +400,13 @@
 
     <section class="section">
         <div class="container">
-            <p class="has-text-grey has-text-centered">Mentors cannot manage Mentor meeting attendance.</p>
+            <p class="has-text-weak has-text-centered">Mentors cannot manage Mentor meeting attendance.</p>
         </div>
     </section>
     {% else %}
     <section class="section">
         <div class="container">
-            <p class="has-text-grey has-text-centered">Attendance {{ meeting.is_over|yesno:"was not taken,is not being taken" }} at this meeting.</p>
+            <p class="has-text-weak has-text-centered">Attendance {{ meeting.is_over|yesno:"was not taken,is not being taken" }} at this meeting.</p>
         </div>
     </section>
     {% endif %}

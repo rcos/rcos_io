@@ -35,7 +35,7 @@
             <p class="control">
                 {% if user.is_authenticated %}
                     <a
-                        class="button is-success"
+                        class="button is-primary"
                         {% if can_create_project_check.passed %}
                         href="{% url 'project_lead_index' %}"
                         {% else %}

@@ -1,4 +1,4 @@
-.PHONY: help dev lint lint-fix migrate setup
+.PHONY: help dev lint lint-fix migrate setup theme
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -32,3 +32,7 @@ migrate: ## Create and run migrations
 	uv run ./manage.py makemigrations
 	uv run ./manage.py migrate
 
+
+theme: ## Rebuild the Bulma theme (theme/rcos.scss -> portal/static) and collect static files
+	cd theme && npm ci --no-audit --no-fund && npm run build
+	uv run ./manage.py collectstatic --noinput
