@@ -1,11 +1,14 @@
 import csv
 import logging
 from csv import DictReader
+from functools import wraps
 from io import TextIOWrapper
 from typing import Any, TypedDict
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -18,6 +21,25 @@ logger = logging.getLogger(__name__)
 
 def is_admin(user: User):
     return user.is_superuser
+
+
+def explorer_no_permission(request):
+    """SQL Explorer's EXPLORER_NO_PERMISSION_VIEW: send anonymous users to login, 403 everyone else."""
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    raise PermissionDenied
+
+
+def explorer_admin_only(view):
+    """Gate an SQL Explorer view on is_admin, since not every Explorer view checks permissions itself."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not is_admin(request.user):
+            return explorer_no_permission(request)
+        return view(request, *args, **kwargs)
+
+    return wrapped
 
 
 SubmittyCSVRow = TypedDict(

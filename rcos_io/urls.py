@@ -21,6 +21,19 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic.base import TemplateView
+from explorer.urls import urlpatterns as explorer_urlpatterns
+
+from portal.views.admin import explorer_admin_only
+
+explorer_urls = [
+    path(
+        str(pattern.pattern),
+        explorer_admin_only(pattern.callback),
+        pattern.default_args,
+        name=pattern.name,
+    )
+    for pattern in explorer_urlpatterns
+]
 
 urlpatterns = [
     path(
@@ -29,6 +42,7 @@ urlpatterns = [
     ),
     path("", include("portal.urls")),
     path("auth/", include("magiclink.urls", namespace="magiclink")),
+    path("admin/explorer/", include(explorer_urls)),
     path("admin/", admin.site.urls),
 ]
 

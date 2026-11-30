@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     "anymail",
     "crispy_forms",
     "crispy_bulma",
+    "explorer",
     # "django_celery_beat"
 ]
 
@@ -150,8 +151,23 @@ DATABASES = {
         # Reuse connections across requests instead of reconnecting every time
         "CONN_MAX_AGE": 60,
         "CONN_HEALTH_CHECKS": True,
-    }
+    },
+    # Used only by SQL Explorer (/admin/explorer/). Connects as a SELECT-only role
+    # (see README) and every transaction is read-only with a 10s statement timeout.
+    "readonly": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ["PGDATABASE"],
+        "USER": os.environ["READONLY_PGUSER"],
+        "PASSWORD": os.environ["READONLY_PGPASSWORD"],
+        "HOST": os.environ["PGHOST"],
+        "PORT": os.environ["PGPORT"],
+        "OPTIONS": {
+            "options": "-c statement_timeout=10000 -c default_transaction_read_only=on"
+        },
+    },
 }
+
+DATABASE_ROUTERS = ["rcos_io.db_routers.ReadOnlyRouter"]
 
 AUTH_USER_MODEL = "portal.User"
 
@@ -359,3 +375,25 @@ CELERY_RESULT_BACKEND = os.environ["REDIS_URL"]
 DEBUG_TOOLBAR_CONFIG = {"RESULTS_CACHE_SIZE": 100}
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 20_000
+
+
+# SQL Explorer (/admin/explorer/): admin-only, read-only SQL panel
+def _explorer_is_admin(request):
+    from portal.views.admin import is_admin
+
+    return is_admin(request.user)
+
+
+EXPLORER_CONNECTIONS = {"Default": "readonly"}
+EXPLORER_DEFAULT_CONNECTION = "readonly"
+EXPLORER_PERMISSION_VIEW = _explorer_is_admin
+EXPLORER_PERMISSION_CHANGE = _explorer_is_admin
+# Nobody may add, edit or delete Explorer connections: "readonly" is the only one
+EXPLORER_PERMISSION_CONNECTIONS = lambda request: False  # noqa: E731
+EXPLORER_NO_PERMISSION_VIEW = "portal.views.admin.explorer_no_permission"
+EXPLORER_DEFAULT_ROWS = 1000
+# No EXPLORER_AI_API_KEY: the AI assistant stays off so student data isn't sent to an LLM
+EXPLORER_USER_UPLOADS_ENABLED = False
+EXPLORER_DB_CONNECTIONS_ENABLED = False
+EXPLORER_TASKS_ENABLED = False
+EXPLORER_ENABLE_ANONYMOUS_STATS = False

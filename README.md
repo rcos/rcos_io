@@ -36,6 +36,21 @@ RCOS has to handle the data of typically 350+ students each semester. Data inclu
 1. `make dev` or `uv run ./manage.py runserver`
 2. Navigate to http://127.0.0.1:8000/auth/login/ and enter the email of your superuser (admin@example.com) and choose "Login (admin)"
 
+### Read-only database role (SQL Explorer)
+
+The admin SQL panel at `/admin/explorer/` connects as a separate SELECT-only role (`READONLY_PGUSER` / `READONLY_PGPASSWORD`). A fresh local Docker volume creates it automatically (`docker/postgres-init/`). For an existing local database, or for staging/production, run this once as the app's DB owner, replacing `<db>`, `<app_role>` and the password:
+
+```sql
+CREATE ROLE rcos_readonly LOGIN PASSWORD '<password>';
+REVOKE TEMPORARY ON DATABASE <db> FROM PUBLIC;
+GRANT CONNECT ON DATABASE <db> TO rcos_readonly;
+GRANT USAGE ON SCHEMA public TO rcos_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO rcos_readonly;
+ALTER DEFAULT PRIVILEGES FOR ROLE <app_role> IN SCHEMA public GRANT SELECT ON TABLES TO rcos_readonly;
+```
+
+Then set `READONLY_PGUSER` and `READONLY_PGPASSWORD` on the app (and Celery) service **before deploying**: settings read them at startup and the app won't boot without them.
+
 ## Deploying to Production
 
 1. `git push origin main:production`
