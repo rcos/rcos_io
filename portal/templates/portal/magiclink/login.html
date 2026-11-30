@@ -3,6 +3,7 @@
 {% block title %}Log In | RCOS IO{% endblock %}
 
 {% block content %}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <section class="section">
     <div class="container">
         <h1 class="title">Login to RCOS IO</h1>
@@ -17,6 +18,12 @@
                             <input class="input" type="email" name="email" id="{{ login_form.email.id_for_label }}" placeholder="Enter your RPI email (or personal if you are a guest)" autocomplete="email" autofocus required>
                         </div>
                         <p class="help">Use your <b>@rpi.edu</b> email address if you are a student! Otherwise, use an email address that identifies the organization you are a part of or a personal email if not applicable.</p>
+                        {% for error in login_form.email.errors %}
+                        <p class="help is-danger">{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                    <div class="field">
+                        <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-action="login"></div>
                     </div>
                     <button type="submit" class="button is-dark">Send login email</button>
                     {% if debug %}

@@ -127,6 +127,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "portal.views.load_semesters",
+                "portal.turnstile.turnstile_context",
             ],
         },
     },
@@ -303,6 +304,18 @@ MAGICLINK_REQUIRE_SAME_IP = False
 MAGICLINK_REQUIRE_SIGNUP = False  # First login will create user
 
 MAGICLINK_SIGNUP_TEMPLATE_NAME = "magiclink/signup.html"
+
+MAGICLINK_SPAM_CHECKS = ["portal.turnstile.verify_login_turnstile"]
+
+# Cloudflare Turnstile on the login form. In development, use Cloudflare's
+# always-pass test keys (see .env.example).
+TURNSTILE_SITE_KEY = os.environ["TURNSTILE_SITE_KEY"]
+
+TURNSTILE_SECRET_KEY = os.environ["TURNSTILE_SECRET_KEY"]
+
+TURNSTILE_ALLOWED_HOSTNAMES = [
+    host for host in ALLOWED_HOSTS if host not in ("localhost", "127.0.0.1")
+]
 
 LOGIN_REDIRECT_URL = "/"
 
