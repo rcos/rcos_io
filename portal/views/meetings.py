@@ -3,6 +3,7 @@ import logging
 import random
 import re
 import string
+from datetime import timedelta
 from typing import Any, cast
 
 from django.contrib import messages
@@ -23,6 +24,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDictKeyError
+from django.views.decorators.http import require_POST
 from django.views.generic import DetailView
 from django.views.generic.edit import FormView
 from sentry_sdk import capture_exception, capture_message
@@ -345,6 +347,38 @@ class SubmitAttendanceFormView(LoginRequiredMixin, UserRequiresSetupMixin, FormV
             )
 
         return redirect(meeting_attendance_code.meeting.get_absolute_url())
+
+
+MEETING_EXTENSION = timedelta(minutes=15)
+
+
+@login_required
+@require_POST
+def extend_meeting(request: HttpRequest, pk: Any) -> HttpResponse:
+    """Pushes a meeting's end time back so its attendance codes stay open longer."""
+    meeting: Meeting = get_object_or_404(Meeting, pk=pk)
+
+    if not user_can_manage_attendance(request.user, meeting):
+        return HttpResponseForbidden("You cannot extend this meeting.")
+
+    if not meeting.is_accepting_attendance_codes:
+        messages.error(request, "This meeting is no longer accepting attendance codes.")
+        return redirect(meeting.get_absolute_url())
+
+    # Extend from now if the meeting already ended (codes still in grace period),
+    # otherwise from the current end time.
+    meeting.ends_at = max(meeting.ends_at, timezone.now()) + MEETING_EXTENSION
+    meeting.save(update_fields=["ends_at", "updated_at"])
+
+    messages.success(
+        request,
+        f"Meeting extended. It now ends at {timezone.localtime(meeting.ends_at):%-I:%M %p}.",
+    )
+    small_group = request.POST.get("small_group", "")
+    url = meeting.get_absolute_url()
+    if small_group.isdigit():
+        url += f"?small_group={small_group}"
+    return redirect(url + "#attendance-hero")
 
 
 @login_required

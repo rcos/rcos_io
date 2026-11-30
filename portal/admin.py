@@ -10,7 +10,9 @@ from django.contrib.auth.admin import UserAdmin
 from django.db.models.query import QuerySet
 from django.http import HttpResponse
 from django.http.request import HttpRequest
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from portal.models import (
     Enrollment,
@@ -143,16 +145,6 @@ class EnrollmentInline(admin.TabularInline):
     classes = ["collapse"]
     model = Enrollment
     extra = 1
-
-
-class MeetingAttendanceInline(admin.TabularInline):
-    classes = ["collapse"]
-    model = MeetingAttendance
-    extra = 1
-
-    # def get_queryset(self, request: HttpRequest) -> QuerySet[Any]:
-    #     print(super().get_queryset(request).explain())
-    #     return super().get_queryset(request).select_related()
 
 
 class MeetingAttendanceCodeInline(admin.TabularInline):
@@ -553,9 +545,13 @@ class MeetingAdmin(admin.ModelAdmin):
     list_display = ("display_name", "type", "starts_at", "is_published")
     search_fields = ("name", "type")
     list_filter = ("starts_at", "type", "is_published")
-    inlines = (MeetingAttendanceCodeInline, MeetingAttendanceInline)
+    # Attendances are deliberately NOT inlined: a large meeting has hundreds of
+    # attendances, each rendering user dropdowns of every user, which made this
+    # page time out. They are linked to their own changelist instead.
+    inlines = (MeetingAttendanceCodeInline,)
     actions = (make_published,)
     list_select_related = True
+    readonly_fields = ("attendances_link",)
 
     fieldsets = (
         (
@@ -571,6 +567,7 @@ class MeetingAdmin(admin.ModelAdmin):
                     ("starts_at", "ends_at"),
                     "host",
                     "description_markdown",
+                    "attendances_link",
                 )
             },
         ),
@@ -587,8 +584,39 @@ class MeetingAdmin(admin.ModelAdmin):
         ),
     )
 
+    @admin.display(description="Attendances")
+    def attendances_link(self, obj: Meeting) -> str:
+        if not obj.pk:
+            return "-"
+        count = MeetingAttendance.objects.filter(meeting=obj).count()
+        url = (
+            reverse("admin:portal_meetingattendance_changelist")
+            + f"?meeting__id__exact={obj.pk}"
+        )
+        return format_html('<a href="{}">View {} attendance(s)</a>', url, count)
+
+
+@admin.register(MeetingAttendance)
+class MeetingAttendanceAdmin(admin.ModelAdmin):
+    list_display = ("user", "meeting", "is_verified", "submitted_by", "created_at")
+    list_filter = ("is_verified",)
+    search_fields = (
+        "user__first_name",
+        "user__last_name",
+        "user__email",
+        "user__rcs_id",
+    )
+    autocomplete_fields = ("meeting", "user", "submitted_by")
+    date_hierarchy = "created_at"
+
     def get_queryset(self, request: HttpRequest) -> QuerySet[Any]:
-        return super().get_queryset(request).prefetch_related("attendances")
+        # The default manager already applies select_related("user"), which makes
+        # the admin skip list_select_related, so add the other relations here.
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("user", "meeting", "submitted_by")
+        )
 
 
 @admin.register(SmallGroup)
