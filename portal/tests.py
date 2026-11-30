@@ -1,8 +1,10 @@
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
 from django.db import DatabaseError, connections, transaction
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from explorer import app_settings as explorer_settings
@@ -15,14 +17,25 @@ from explorer.models import Query, QueryLog
 from portal.models import (
     ATTENDANCE_CODE_GRACE_PERIOD,
     Meeting,
+    MeetingAttendance,
     MeetingAttendanceCode,
+    Semester,
     User,
 )
 
 
-def make_meeting(starts_in: timedelta, length: timedelta = timedelta(hours=1)):
+def make_meeting(
+    starts_in: timedelta,
+    length: timedelta = timedelta(hours=1),
+    is_check_in_enabled: bool = False,
+):
     starts_at = timezone.now() + starts_in
-    return Meeting(semester_id="test", starts_at=starts_at, ends_at=starts_at + length)
+    return Meeting(
+        semester_id="test",
+        starts_at=starts_at,
+        ends_at=starts_at + length,
+        is_check_in_enabled=is_check_in_enabled,
+    )
 
 
 class AttendanceCodeValidityTests(SimpleTestCase):
@@ -52,6 +65,263 @@ class AttendanceCodeValidityTests(SimpleTestCase):
             )
         )
         self.assert_accepts(meeting, False)
+
+
+class CheckInCodeValidityTests(SimpleTestCase):
+    def is_valid(self, meeting: Meeting, kind: str) -> bool:
+        return MeetingAttendanceCode(code="ABCDE", meeting=meeting, kind=kind).is_valid
+
+    def test_check_in_code_never_valid_when_check_in_off(self):
+        meeting = make_meeting(starts_in=-timedelta(minutes=5))
+        self.assertFalse(self.is_valid(meeting, MeetingAttendanceCode.CHECK_IN))
+        self.assertTrue(self.is_valid(meeting, MeetingAttendanceCode.CHECK_OUT))
+
+    def test_check_in_code_valid_for_first_15_minutes(self):
+        for minutes_in, expected in ((-1, False), (1, True), (14, True), (16, False)):
+            with self.subTest(minutes_in=minutes_in):
+                meeting = make_meeting(
+                    starts_in=-timedelta(minutes=minutes_in), is_check_in_enabled=True
+                )
+                self.assertEqual(
+                    self.is_valid(meeting, MeetingAttendanceCode.CHECK_IN), expected
+                )
+
+    def test_check_out_code_valid_from_10_minutes_before_end_until_grace_period(self):
+        # One-hour meetings, so minute 50 is 10 minutes before the end
+        for minutes_in, expected in (
+            (5, False),
+            (49, False),
+            (51, True),
+            (60 + 29, True),
+            (60 + 31, False),
+        ):
+            with self.subTest(minutes_in=minutes_in):
+                meeting = make_meeting(
+                    starts_in=-timedelta(minutes=minutes_in), is_check_in_enabled=True
+                )
+                self.assertEqual(
+                    self.is_valid(meeting, MeetingAttendanceCode.CHECK_OUT), expected
+                )
+
+
+class AttendanceCreditTests(SimpleTestCase):
+    def attendance(self, is_check_in_enabled=True, **kwargs):
+        defaults = {"user_id": 1, "submitted_by_id": 1, "is_verified": True}
+        return MeetingAttendance(
+            meeting=make_meeting(
+                starts_in=-timedelta(hours=2), is_check_in_enabled=is_check_in_enabled
+            ),
+            **{**defaults, **kwargs},
+        )
+
+    def test_full_credit_when_check_in_off(self):
+        self.assertEqual(
+            self.attendance(
+                is_check_in_enabled=False, checked_out_at=timezone.now()
+            ).credit,
+            1,
+        )
+
+    def test_full_credit_for_both_codes(self):
+        now = timezone.now()
+        self.assertEqual(
+            self.attendance(checked_in_at=now, checked_out_at=now).credit, 1
+        )
+
+    def test_half_credit_for_one_code(self):
+        now = timezone.now()
+        self.assertEqual(self.attendance(checked_in_at=now).credit, 0.5)
+        self.assertEqual(self.attendance(checked_out_at=now).credit, 0.5)
+
+    def test_full_credit_when_added_by_mentor(self):
+        self.assertEqual(self.attendance(submitted_by_id=2).credit, 1)
+        self.assertEqual(
+            self.attendance(submitted_by_id=2, checked_in_at=timezone.now()).credit, 1
+        )
+
+    def test_no_credit_while_unverified(self):
+        self.assertEqual(
+            self.attendance(is_verified=False, checked_out_at=timezone.now()).credit, 0
+        )
+
+
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
+class CheckInAttendanceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.semester = Semester.objects.create(
+            id="202609",
+            name="Fall 2026",
+            start_date=timezone.now().date() - timedelta(days=30),
+            end_date=timezone.now().date() + timedelta(days=60),
+        )
+        # A set-up profile is required to submit attendance
+        cls.student = User.objects.create_user(
+            "student@rpi.edu",
+            first_name="Stu",
+            last_name="Dent",
+            github_username="studentgh",
+            discord_user_id="123",
+        )
+        cls.admin = User.objects.create_superuser("admin@rpi.edu", "pw")
+
+    def make_meeting(self, minutes_in: int, is_check_in_enabled=True) -> Meeting:
+        starts_at = timezone.now() - timedelta(minutes=minutes_in)
+        return Meeting.objects.create(
+            semester=self.semester,
+            starts_at=starts_at,
+            ends_at=starts_at + timedelta(hours=1),
+            is_check_in_enabled=is_check_in_enabled,
+            attendance_chance_verification_required=0,
+        )
+
+    def submit(self, meeting: Meeting, kind: str):
+        code = MeetingAttendanceCode.objects.create(
+            code=f"{kind.upper()}{meeting.pk}", meeting=meeting, kind=kind
+        )
+        self.client.force_login(self.student)
+        return self.client.post(reverse("submit_attendance"), {"code": code.code})
+
+    def move(self, meeting: Meeting, minutes_in: int):
+        meeting.starts_at = timezone.now() - timedelta(minutes=minutes_in)
+        meeting.ends_at = meeting.starts_at + timedelta(hours=1)
+        meeting.save()
+
+    def get_attendance(self, meeting) -> MeetingAttendance | None:
+        return MeetingAttendance.objects.filter(
+            meeting=meeting, user=self.student
+        ).first()
+
+    def test_both_codes_record_both_times_on_one_record_for_full_credit(self):
+        meeting = self.make_meeting(minutes_in=5)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_IN)
+        self.assertEqual(self.get_attendance(meeting).credit, 0.5)
+
+        self.move(meeting, minutes_in=55)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_OUT)
+
+        attendance = self.get_attendance(meeting)
+        self.assertIsNotNone(attendance.checked_in_at)
+        self.assertIsNotNone(attendance.checked_out_at)
+        self.assertEqual(attendance.credit, 1)
+        self.assertEqual(MeetingAttendance.objects.filter(meeting=meeting).count(), 1)
+
+    def test_late_check_in_rejected_with_clear_error(self):
+        meeting = self.make_meeting(minutes_in=20)
+        response = self.submit(meeting, MeetingAttendanceCode.CHECK_IN)
+        self.assertIsNone(self.get_attendance(meeting))
+        self.assertIn(
+            "Check-in closed 15 minutes after the meeting started",
+            " ".join(str(m) for m in get_messages(response.wsgi_request)),
+        )
+
+    def test_early_check_out_rejected(self):
+        meeting = self.make_meeting(minutes_in=20)
+        response = self.submit(meeting, MeetingAttendanceCode.CHECK_OUT)
+        self.assertIsNone(self.get_attendance(meeting))
+        self.assertIn(
+            "only accepted from 10 minutes before the meeting ends",
+            " ".join(str(m) for m in get_messages(response.wsgi_request)),
+        )
+
+    def test_check_out_only_is_half_credit(self):
+        meeting = self.make_meeting(minutes_in=55)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_OUT)
+        attendance = self.get_attendance(meeting)
+        self.assertIsNone(attendance.checked_in_at)
+        self.assertEqual(attendance.credit, 0.5)
+
+    def test_check_in_off_behaves_as_before(self):
+        meeting = self.make_meeting(minutes_in=5, is_check_in_enabled=False)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_OUT)
+        self.assertEqual(self.get_attendance(meeting).credit, 1)
+
+    def test_repeat_submission_rejected(self):
+        meeting = self.make_meeting(minutes_in=5)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_IN)
+        checked_in_at = self.get_attendance(meeting).checked_in_at
+        self.client.post(
+            reverse("submit_attendance"), {"code": f"CHECK_IN{meeting.pk}"}
+        )
+        self.assertEqual(self.get_attendance(meeting).checked_in_at, checked_in_at)
+
+    def test_mentor_manual_add_gives_full_credit(self):
+        meeting = self.make_meeting(minutes_in=5)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_IN)
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse("verify_attendance"),
+            {"meeting": meeting.pk, "rcs_id": self.student.rcs_id, "action": "accept"},
+        )
+        self.assertEqual(self.get_attendance(meeting).credit, 1)
+
+    def test_attendance_ratio_and_user_totals_are_weighted(self):
+        meeting = self.make_meeting(minutes_in=55)
+        meeting.type = Meeting.LARGE_GROUP
+        meeting.save()
+        self.submit(meeting, MeetingAttendanceCode.CHECK_OUT)
+
+        data = meeting.get_attendance_data()
+        self.assertEqual(data["attendance_credit"], 0.5)
+
+        self.client.force_login(self.admin)
+        response = self.client.get(
+            reverse("user_attendance", args=[self.student.pk]),
+            {"semester": self.semester.pk},
+        )
+        self.assertEqual(response.context["group_meetings_attended"], 0.5)
+
+        response = self.client.get(
+            reverse("export_meeting_attendance", args=[meeting.pk])
+        )
+        self.assertIn(f"{self.student.rcs_id},", response.content.decode())
+        self.assertIn(",0.5,0.5", response.content.decode())
+
+    def test_check_out_code_hidden_until_check_out_opens(self):
+        meeting = self.make_meeting(minutes_in=20)
+        self.client.force_login(self.admin)
+        response = self.client.get(meeting.get_absolute_url())
+        self.assertIsNone(response.context["code"])
+        self.assertNotIn("check_in_code", response.context)
+        self.assertFalse(
+            meeting.attendance_codes.filter(
+                kind=MeetingAttendanceCode.CHECK_OUT
+            ).exists()
+        )
+
+    def test_extend_refused_once_check_in_closed(self):
+        meeting = self.make_meeting(minutes_in=55)
+        ends_at = meeting.ends_at
+        self.client.force_login(self.admin)
+        self.client.post(reverse("extend_meeting", args=[meeting.pk]))
+        meeting.refresh_from_db()
+        self.assertEqual(meeting.ends_at, ends_at)
+
+    def test_check_in_setting_locked_once_attendance_submitted(self):
+        meeting = self.make_meeting(minutes_in=5, is_check_in_enabled=False)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_OUT)
+        meeting.is_check_in_enabled = True
+        with self.assertRaises(ValidationError):
+            meeting.clean()
+
+    def test_mentor_sees_each_code_in_its_window_and_attendee_times(self):
+        meeting = self.make_meeting(minutes_in=5)
+        self.submit(meeting, MeetingAttendanceCode.CHECK_IN)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(meeting.get_absolute_url())
+        self.assertIsNotNone(response.context["check_in_code"])
+        self.assertIsNone(response.context["code"])
+        self.assertContains(response, "Check-in Code")
+        self.assertContains(response, "Half credit")
+
+        self.move(meeting, minutes_in=55)
+        response = self.client.get(meeting.get_absolute_url())
+        self.assertIsNotNone(response.context["code"])
+        self.assertContains(response, "Check-out Code")
+        self.assertContains(response, "In: ")
 
 
 class ExplorerTestCase(TestCase):

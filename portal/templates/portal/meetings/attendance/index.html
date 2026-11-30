@@ -54,7 +54,9 @@ Your {{ target_semester }} Attendance
                             <td>
                                 {% if meeting_row.meeting.is_attendance_taken %}
                                     {% if meeting_row.attendance %}
-                                        {% if meeting_row.attendance.is_verified %}
+                                        {% if meeting_row.attendance.is_verified and meeting_row.attendance.credit == 0.5 %}
+                                        <span class="tag is-warning is-light">HALF CREDIT</span>
+                                        {% elif meeting_row.attendance.is_verified %}
                                         <span class="tag is-success">ATTENDED</span>
                                         {% else %}
                                         <span class="tag is-warning">PENDING VERIFICATION</span>

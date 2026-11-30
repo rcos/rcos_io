@@ -28,6 +28,10 @@ from portal.services import discord, github
 
 # How long after a meeting ends its attendance codes are still accepted
 ATTENDANCE_CODE_GRACE_PERIOD = timedelta(minutes=30)
+# With check-in turned on, how long after a meeting starts its check-in codes are accepted
+CHECK_IN_CUTOFF = timedelta(minutes=15)
+# With check-in turned on, how long before a meeting ends its check-out codes are accepted
+CHECK_OUT_OPENS_BEFORE_END = timedelta(minutes=10)
 
 logger = logging.getLogger(__name__)
 
@@ -1196,6 +1200,11 @@ class Meeting(TimestampedModel):
         default=True,
         help_text="Whether attendance is taken at this meeting. If false, all expected users are counted as attended.",
     )
+    is_check_in_enabled = models.BooleanField(
+        "check-in enabled?",
+        default=False,
+        help_text="Whether students must also submit a check-in code within 15 minutes of the start. Students who submit only one of the check-in and check-out codes get half credit.",
+    )
     starts_at = models.DateTimeField(help_text="When the meeting starts")
     ends_at = models.DateTimeField(help_text="When the meeting ends")
     room = models.ForeignKey(
@@ -1292,6 +1301,45 @@ class Meeting(TimestampedModel):
         now = timezone.now()
         return self.starts_at < now < self.ends_at + ATTENDANCE_CODE_GRACE_PERIOD
 
+    def clean(self):
+        super().clean()
+        # Credit depends on this setting, so changing it once attendance has been
+        # submitted would change everyone's credit after the fact.
+        if (
+            self.pk
+            and Meeting.objects.filter(pk=self.pk)
+            .exclude(is_check_in_enabled=self.is_check_in_enabled)
+            .exists()
+            and MeetingAttendance.objects.filter(meeting_id=self.pk).exists()
+        ):
+            raise ValidationError(
+                {
+                    "is_check_in_enabled": "Check-in can't be turned on or off once attendance has been submitted for this meeting."
+                }
+            )
+
+    @property
+    def is_accepting_check_in_codes(self):
+        """With check-in turned on, check-in codes are accepted until a cutoff after the start."""
+        now = timezone.now()
+        return (
+            self.is_check_in_enabled
+            and self.starts_at < now < self.starts_at + CHECK_IN_CUTOFF
+        )
+
+    @property
+    def is_accepting_check_out_codes(self):
+        """Check-out codes are the regular attendance codes. With check-in turned on, they
+        are only accepted from shortly before the end until the grace period after it."""
+        if not self.is_check_in_enabled:
+            return self.is_accepting_attendance_codes
+        now = timezone.now()
+        return (
+            self.ends_at - CHECK_OUT_OPENS_BEFORE_END
+            < now
+            < self.ends_at + ATTENDANCE_CODE_GRACE_PERIOD
+        )
+
     @property
     def expected_attendance_users(self):
         # Get expected users based on meeting type and desired small group
@@ -1327,7 +1375,7 @@ class Meeting(TimestampedModel):
 
         submitted_attendances = MeetingAttendance.objects.filter(
             **query
-        ).select_related("user", "submitted_by")
+        ).select_related("user", "submitted_by", "meeting")
 
         needs_verification_attendances = []
         attendances = []
@@ -1343,13 +1391,15 @@ class Meeting(TimestampedModel):
         non_attended_users = expected_users.exclude(pk__in=attended_ids)
 
         expected_users_count = expected_users.count()
+        attendance_credit = sum(attendance.credit for attendance in attendances)
 
         return {
             "expected_users": expected_users,
             "needs_verification_attendances": needs_verification_attendances,
             "attendances": attendances,
             "non_attended_users": non_attended_users,
-            "attendance_ratio": len(attendances) / expected_users_count
+            "attendance_credit": attendance_credit,
+            "attendance_ratio": attendance_credit / expected_users_count
             if expected_users_count > 0
             else 0,
         }
@@ -1469,6 +1519,29 @@ class MeetingAttendance(TimestampedModel):
         help_text="The user that submitted the attendance for user (either them or an administrator).",
         related_name="submitted_attendances",
     )
+    checked_in_at = models.DateTimeField(
+        blank=True, null=True, help_text="When the user submitted a check-in code"
+    )
+    checked_out_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="When the user submitted a check-out (regular attendance) code",
+    )
+
+    @property
+    def credit(self) -> int | float:
+        """How much this attendance counts for: 1 for full credit, 0.5 when check-in is
+        turned on and the user submitted only one of the two codes themselves, and 0
+        while it is unverified. Attendance added by someone else (a Mentor) is full credit."""
+        if not self.is_verified:
+            return 0
+        if (
+            self.meeting.is_check_in_enabled
+            and self.submitted_by_id == self.user_id
+            and (self.checked_in_at is None) != (self.checked_out_at is None)
+        ):
+            return 0.5
+        return 1
 
     class Meta:
         constraints = [
@@ -1593,6 +1666,13 @@ class SmallGroup(TimestampedModel):
 
 
 class MeetingAttendanceCode(TimestampedModel):
+    CHECK_IN = "check_in"
+    CHECK_OUT = "check_out"
+    KIND_CHOICES = (
+        (CHECK_IN, "Check-in"),
+        (CHECK_OUT, "Check-out"),
+    )
+
     code = models.CharField(max_length=20, primary_key=True)
     meeting = models.ForeignKey(
         Meeting, on_delete=models.CASCADE, related_name="attendance_codes"
@@ -1604,10 +1684,18 @@ class MeetingAttendanceCode(TimestampedModel):
         null=True,
         related_name="attendance_codes",
     )
+    kind = models.CharField(
+        choices=KIND_CHOICES,
+        max_length=20,
+        default=CHECK_OUT,
+        help_text="Check-in codes are only used when the meeting has check-in turned on. Check-out codes are the regular attendance codes.",
+    )
 
     @property
     def is_valid(self):
-        return self.meeting.is_accepting_attendance_codes
+        if self.kind == MeetingAttendanceCode.CHECK_IN:
+            return self.meeting.is_accepting_check_in_codes
+        return self.meeting.is_accepting_check_out_codes
 
     def __str__(self) -> str:
         return self.code or "Unknown Attendance Code"
@@ -1619,11 +1707,11 @@ class MeetingAttendanceCode(TimestampedModel):
             models.Index(fields=["meeting", "small_group"]),
         ]
         constraints = [
-            # Don't allow multiple attendance codes for the same meeting and small group
+            # Don't allow multiple attendance codes of the same kind for the same meeting and small group
             # Unfortunately, this doesn't prevent duplicate attendance codes for null small group and same meeting
             models.UniqueConstraint(
-                fields=["meeting", "small_group"],
-                name="unique_meeting_attendance_small_group_code",
+                fields=["meeting", "small_group", "kind"],
+                name="unique_meeting_attendance_small_group_kind_code",
             )
         ]
 

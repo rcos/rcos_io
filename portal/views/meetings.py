@@ -35,6 +35,7 @@ from portal.views import UserRequiresSetupMixin
 from portal.views.admin import is_admin
 
 from ..models import (
+    CHECK_OUT_OPENS_BEFORE_END,
     Meeting,
     MeetingAttendance,
     MeetingAttendanceCode,
@@ -164,6 +165,19 @@ class MeetingDetailView(DetailView):
             except MeetingAttendance.DoesNotExist:
                 data["user_attendance"] = None
 
+            user_attendance = data["user_attendance"]
+            data["can_submit_attendance"] = (
+                self.object.is_accepting_attendance_codes
+                and (
+                    user_attendance is None
+                    # With check-in, a student who only checked in still has to check out
+                    or (
+                        self.object.is_check_in_enabled
+                        and user_attendance.submitted_by_id == user_attendance.user_id
+                        and user_attendance.checked_out_at is None
+                    )
+                )
+            )
             data["submit_attendance_form"] = SubmitAttendanceForm()
         else:
             data["submit_attendance_form"] = None
@@ -197,14 +211,15 @@ class MeetingDetailView(DetailView):
             else:
                 query["small_group__isnull"] = True
 
-            def get_or_create_attendance_code():
+            def get_or_create_attendance_code(kind: str):
+                code_query = {**query, "kind": kind}
                 try:
                     # Codes are primary keys shared across all meetings, so a newly
                     # generated code can collide with an existing one. Retry with a new code.
                     for attempt in range(5):
                         try:
                             code, _ = self.object.attendance_codes.get_or_create(
-                                **query,
+                                **code_query,
                                 defaults={
                                     "code": generate_code(),
                                     "small_group": small_group,
@@ -221,20 +236,32 @@ class MeetingDetailView(DetailView):
                     capture_exception(err)
 
                     code = (
-                        self.object.attendance_codes.filter(**query)
+                        self.object.attendance_codes.filter(**code_query)
                         .order_by("code")
                         .first()
                     )
                 return code
 
-            if self.object.is_accepting_attendance_codes:
-                code = cache.get_or_set(
-                    f"attendance_codes:{self.object.pk}:{small_group.pk if small_group else 'none'}",
-                    default=get_or_create_attendance_code,
+            def get_cached_attendance_code(kind: str):
+                return cache.get_or_set(
+                    f"attendance_codes:{self.object.pk}:{small_group.pk if small_group else 'none'}:{kind}",
+                    default=lambda: get_or_create_attendance_code(kind),
                     timeout=60 * 30,
                 )
-            else:
-                code = None
+
+            # With check-in, each code is only shown while it is accepted, so students
+            # can't note the check-out code at the start and leave.
+            code = None
+            if self.object.is_check_in_enabled:
+                if self.object.is_accepting_check_in_codes:
+                    data["check_in_code"] = get_cached_attendance_code(
+                        MeetingAttendanceCode.CHECK_IN
+                    )
+                data["check_out_opens_at"] = (
+                    self.object.ends_at - CHECK_OUT_OPENS_BEFORE_END
+                )
+            if self.object.is_accepting_check_out_codes:
+                code = get_cached_attendance_code(MeetingAttendanceCode.CHECK_OUT)
 
             data["code"] = code
 
@@ -288,41 +315,77 @@ class SubmitAttendanceFormView(LoginRequiredMixin, UserRequiresSetupMixin, FormV
             )
             return super().form_valid(form)
 
-        if meeting_attendance_code.is_valid:
-            # Confirm user is in small group if it is for a small group
+        meeting = meeting_attendance_code.meeting
+        is_check_in = meeting_attendance_code.kind == MeetingAttendanceCode.CHECK_IN
+
+        if not meeting_attendance_code.is_valid:
             if (
-                meeting_attendance_code.small_group
-                and not meeting_attendance_code.small_group.has_user(user)
+                is_check_in
+                and meeting.is_check_in_enabled
+                and meeting.is_accepting_attendance_codes
+            ):
+                error = "Check-in closed 15 minutes after the meeting started. You can still submit the check-out code at the end of the meeting for half credit."
+            elif not is_check_in and meeting.is_check_in_enabled and meeting.is_ongoing:
+                error = "The check-out code is only accepted from 10 minutes before the meeting ends."
+            else:
+                error = "That attendance code is not currently valid."
+            messages.error(self.request, error + " Your attendance was not recorded.")
+            return redirect(meeting.get_absolute_url())
+
+        # Confirm user is in small group if it is for a small group
+        if (
+            meeting_attendance_code.small_group
+            and not meeting_attendance_code.small_group.has_user(user)
+        ):
+            messages.warning(
+                self.request,
+                "That is not your Small Group's attendance code... Nice try. If we're wrong about this, let your Mentor know immediately!",
+            )
+            capture_message(
+                f"User {self.request.user} submitted attendance code {meeting_attendance_code} for meeting {meeting} from wrong Small Group"
+            )
+            return redirect(reverse("submit_attendance"))
+
+        user.enrollments.get_or_create(semester_id=meeting.semester_id)
+
+        timestamp_field = "checked_in_at" if is_check_in else "checked_out_at"
+        attendance = MeetingAttendance.objects.filter(
+            meeting=meeting, user=user
+        ).first()
+        if attendance:
+            # With check-in, the second code completes the same attendance record.
+            # Anything else is a repeat submission.
+            if (
+                not meeting.is_check_in_enabled
+                or attendance.submitted_by_id != user.pk
+                or getattr(attendance, timestamp_field) is not None
             ):
                 messages.warning(
                     self.request,
-                    "That is not your Small Group's attendance code... Nice try. If we're wrong about this, let your Mentor know immediately!",
-                )
-                capture_message(
-                    f"User {self.request.user} submitted attendance code {meeting_attendance_code} for meeting {meeting_attendance_code.meeting} from wrong Small Group"
+                    "You've already submitted attendance for this meeting!",
                 )
                 return redirect(reverse("submit_attendance"))
 
-            user.enrollments.get_or_create(
-                semester_id=meeting_attendance_code.meeting.semester_id
-            )
-
-            new_attendance = MeetingAttendance(
-                meeting=meeting_attendance_code.meeting,
+            setattr(attendance, timestamp_field, timezone.now())
+            attendance.save(update_fields=[timestamp_field, "updated_at"])
+        else:
+            attendance = MeetingAttendance(
+                meeting=meeting,
                 user=user,
                 submitted_by=self.request.user,
                 is_verified=random.random()
-                > meeting_attendance_code.meeting.attendance_chance_verification_required,
+                > meeting.attendance_chance_verification_required,
+                **{timestamp_field: timezone.now()},
             )
 
             # If the user has previously failed verification, require verification
             # until they get explicitly verified.
             # This cache key is cleared when a Mentor verifies them.
             if cache.has_key(f"failed-verification:{user.pk}"):
-                new_attendance.is_verified = False
+                attendance.is_verified = False
 
             try:
-                new_attendance.save()
+                attendance.save()
             except IntegrityError:
                 messages.warning(
                     self.request,
@@ -330,23 +393,28 @@ class SubmitAttendanceFormView(LoginRequiredMixin, UserRequiresSetupMixin, FormV
                 )
                 return redirect(reverse("submit_attendance"))
 
-            if new_attendance.is_verified:
-                messages.success(
-                    self.request,
-                    f"Your attendance at {meeting_attendance_code.meeting} has been recorded!",
-                )
-            else:
-                messages.warning(
-                    self.request,
-                    f"VERIFICATION REQUIRED! Contact your Small Group Mentor to verify your attendance at {meeting_attendance_code.meeting}.",
-                )
-        else:
-            messages.error(
+        if not attendance.is_verified:
+            messages.warning(
                 self.request,
-                "That attendance code is not currently valid. Your attendance was not recorded.",
+                f"VERIFICATION REQUIRED! Contact your Small Group Mentor to verify your attendance at {meeting}.",
+            )
+        elif not meeting.is_check_in_enabled or attendance.credit == 1:
+            messages.success(
+                self.request,
+                f"Your attendance at {meeting} has been recorded!",
+            )
+        elif is_check_in:
+            messages.success(
+                self.request,
+                f"You're checked in for {meeting}! Submit the check-out code at the end of the meeting for full credit.",
+            )
+        else:
+            messages.success(
+                self.request,
+                f"You're checked out of {meeting}. You didn't check in, so this counts for half credit.",
             )
 
-        return redirect(meeting_attendance_code.meeting.get_absolute_url())
+        return redirect(meeting.get_absolute_url())
 
 
 MEETING_EXTENSION = timedelta(minutes=15)
@@ -363,6 +431,14 @@ def extend_meeting(request: HttpRequest, pk: Any) -> HttpResponse:
 
     if not meeting.is_accepting_attendance_codes:
         messages.error(request, "This meeting is no longer accepting attendance codes.")
+        return redirect(meeting.get_absolute_url())
+
+    # Extending moves the check-out window, which would close it again once it has opened
+    if meeting.is_check_in_enabled and not meeting.is_accepting_check_in_codes:
+        messages.error(
+            request,
+            "Meetings with check-in can only be extended while check-in is open.",
+        )
         return redirect(meeting.get_absolute_url())
 
     # Extend from now if the meeting already ended (codes still in grace period),
@@ -440,6 +516,14 @@ def manually_add_or_verify_attendance(request: HttpRequest) -> HttpResponse:
                         # Clear the cache of any record of this person previously failing verification
                         cache.delete(f"failed-verification:{user.pk}")
                         messages.success(request, f"Verified attendance for {user}!")
+                    if rcs_ids and attendance.credit < 1:
+                        # Manually adding a student who only submitted one of the
+                        # check-in/check-out codes gives them full credit.
+                        attendance.submitted_by = request.user
+                        attendance.save(update_fields=["submitted_by", "updated_at"])
+                        messages.success(
+                            request, f"Gave full attendance credit to {user}!"
+                        )
                 except MeetingAttendance.DoesNotExist:
                     attendance = MeetingAttendance(
                         meeting=meeting,
@@ -495,7 +579,7 @@ def user_attendance(request: HttpRequest, pk: Any) -> HttpResponse:
     user_expected_meetings = target_user.get_expected_meetings(target_semester)
     user_attendances = MeetingAttendance.objects.filter(
         user=target_user, meeting__in=user_expected_meetings
-    )
+    ).select_related("meeting")
 
     # Counts
     group_meetings_total = 0
@@ -524,14 +608,14 @@ def user_attendance(request: HttpRequest, pk: Any) -> HttpResponse:
             elif meeting.type == Meeting.WORKSHOP:
                 workshops_total += 1
 
-            if row["attendance"] and row["attendance"].is_verified:
+            if row["attendance"]:
                 if (
                     meeting.type == Meeting.SMALL_GROUP
                     or meeting.type == Meeting.LARGE_GROUP
                 ):
-                    group_meetings_attended += 1
+                    group_meetings_attended += row["attendance"].credit
                 elif meeting.type == Meeting.WORKSHOP:
-                    workshops_attended += 1
+                    workshops_attended += row["attendance"].credit
 
         expected_meetings_rows.append(row)
 
@@ -577,8 +661,19 @@ def export_meeting_attendance(request: HttpRequest, pk: Any) -> HttpResponse:
     writer.writerow(["User ID", "Given Name", "Family Name", grade_column, "Total"])
 
     # Iterate through every **verified** attendance and write a CSV row
-    for user in meeting.attendances.filter(meetingattendance__is_verified=True):
-        writer.writerow([user.rcs_id, user.first_name, user.last_name, 1, 1])
+    for attendance in MeetingAttendance.objects.filter(
+        meeting=meeting, is_verified=True
+    ).select_related("user", "meeting"):
+        user = attendance.user
+        writer.writerow(
+            [
+                user.rcs_id,
+                user.first_name,
+                user.last_name,
+                attendance.credit,
+                attendance.credit,
+            ]
+        )
 
     return response
 

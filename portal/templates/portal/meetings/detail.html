@@ -96,10 +96,18 @@
                     </div>
                 </div>
 
-                {% if request.user.is_authenticated and request.user.is_rpi and not user_attendance %}
-                    {% if meeting.is_accepting_attendance_codes %}
+                {% if request.user.is_authenticated and request.user.is_rpi and meeting.is_check_in_enabled %}
+                    <p class="has-text-grey mb-3">
+                        This meeting has check-in: submit the check-in code within 15 minutes of the start and the check-out code at the end for full credit. One code alone is half credit.
+                        {% if user_attendance and user_attendance.submitted_by == user_attendance.user %}
+                        <br>Checked in: {{ user_attendance.checked_in_at|date:"g:i a"|default:"no" }} · Checked out: {{ user_attendance.checked_out_at|date:"g:i a"|default:"no" }}
+                        {% endif %}
+                    </p>
+                {% endif %}
+                {% if request.user.is_authenticated and request.user.is_rpi and can_submit_attendance %}
                     {% crispy submit_attendance_form %}
-                    {% elif meeting.is_upcoming %}
+                {% elif request.user.is_authenticated and request.user.is_rpi and not user_attendance %}
+                    {% if meeting.is_upcoming %}
                     <small class="has-text-grey">Attendance can be submitted here during the meeting. <a href="#" onclick="window.location.reload()">Refresh</a> the page when the meeting starts.</small>
                     {% elif meeting.is_over %}
                     <small class="has-text-grey">The meeting has ended and attendance can no longer be submitted.</small>
@@ -169,23 +177,34 @@
             </div>
             
             <div class="box has-text-centered attendance-box" id="main-attendance-box">
-                {% if code %}
+                {% if code or check_in_code %}
+                    {% if check_in_code %}
                     <details>
-                        <summary>Attendance Code</summary>
+                        <summary>Check-in Code</summary>
+                        <h1 class="title">{{ check_in_code }}</h1>
+                    </details>
+                    <p class="has-text-grey">Accepted until 15 minutes after the start. The check-out code will appear here 10 minutes before the meeting ends.</p>
+                    {% endif %}
+                    {% if code %}
+                    <details>
+                        <summary>{% if meeting.is_check_in_enabled %}Check-out Code{% else %}Attendance Code{% endif %}</summary>
                         <h1 class="title">{{ code }}</h1>
                     </details>
+                    {% endif %}
                     {% if not target_small_group and meeting.type == "small_group" %}
                     <p class="has-text-grey">Do not show this during Small Group meetings. Use your Small Group's.</p>
                     {% endif %}
                     {% if meeting.is_over %}
                     <p class="has-text-grey">The meeting has ended, but this code is still accepted for a short time.</p>
                     {% endif %}
+                    {% if not meeting.is_check_in_enabled or check_in_code %}
                     <form method="post" action="{% url 'extend_meeting' meeting.pk %}" class="mt-3">
                         {% csrf_token %}
                         {% if target_small_group %}<input type="hidden" name="small_group" value="{{ target_small_group.pk }}">{% endif %}
                         <p class="has-text-grey mb-2">Meeting ends at {{ meeting.ends_at|time:"g:i A" }}</p>
                         <button type="submit" class="button is-small">+15 min</button>
                     </form>
+                    {% endif %}
                 {% else %}
                     <p class="has-text-grey">
                         {% if meeting.is_upcoming %}
@@ -194,17 +213,28 @@
                         {% elif meeting.is_over %}
                         The meeting has ended and the attendance code can no longer be displayed. You can still add
                         students manually below.
+                        {% elif meeting.is_check_in_enabled %}
+                        Check-in has closed. The check-out code will appear here at {{ check_out_opens_at|time:"g:i A" }}.
+                        <a href="#" onclick="window.location.reload()">Refresh</a> the page then.
                         {% endif %}
                     </p>
                 {% endif %}
             </div>
 
-            {% if code %}
+            {% if code or check_in_code %}
             <div class="notification is-dark attendance-box block" id="pinned-attendance-box">
+                {% if check_in_code %}
                 <details>
-                    <summary>Attendance Code</summary>
+                    <summary>Check-in Code</summary>
+                    <h1 class="title">{{ check_in_code }}</h1>
+                </details>
+                {% endif %}
+                {% if code %}
+                <details>
+                    <summary>{% if meeting.is_check_in_enabled %}Check-out Code{% else %}Attendance Code{% endif %}</summary>
                     <h1 class="title">{{ code }}</h1>
                 </details>
+                {% endif %}
                 {% if not target_small_group and meeting.type == "small_group" %}
                 <p class="has-text-grey">Do not show this during Small Group meetings. Use your Small Group's.</p>
                 {% endif %}
@@ -217,7 +247,7 @@
                     <a href="#attendance" onclick="window.location.reload()" class="button">Refresh</a>
                 </div>
                 <div class="column is-narrow">
-                    <strong>{% widthratio attendance_ratio 1 100 %}% ({{ attendances|length }} of {{ expected_users|length }}) attended</strong>
+                    <strong>{% widthratio attendance_ratio 1 100 %}% ({{ attendances|length }} of {{ expected_users|length }}) attended{% if meeting.is_check_in_enabled %}, {{ attendance_credit }} credit{% endif %}</strong>
                 </div>
                 <div class="column">
                     <progress class="progress" value="{{ attendance_ratio }}"></progress>
@@ -266,7 +296,7 @@
                                     {% if attendance.submitted_by and attendance.submitted_by != attendance.user %}<small class="is-block has-text-grey">Submitted by <a href="{{ attendance.submitted_by.get_absolute_url }}"">{{ attendance.submitted_by }}</a></small>{% endif %}
                                 </td>
                                 <td>
-                                    <small class="has-text-grey">{{ attendance.created_at|date:"n/j g:i a" }}</small>
+                                    {% include "portal/meetings/attendance/times.html" %}
                                 </td>
                             </tr>
                             {% endfor %}
@@ -309,7 +339,7 @@
                                     </form>
                                 </td>
                                 <td>
-                                    <small class="has-text-grey">{{ attendance.created_at|date:"n/j g:i a" }}</small>
+                                    {% include "portal/meetings/attendance/times.html" %}
                                 </td>
                             </tr>
                             {% endfor %}
