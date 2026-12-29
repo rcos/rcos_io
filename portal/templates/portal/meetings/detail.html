@@ -56,10 +56,7 @@
                             <span class="icon">
                                 <i class="fa-regular fa-calendar-xmark"></i>
                             </span>
-                            <span class="is-inline-block" style="vertical-align: top;">{{ meeting.starts_at|date:"l, n/j" }}
-                            <br>
-                            {{ meeting.starts_at|date:"P" }} - {{ meeting.ends_at|date:"P" }}
-                            </span>
+                            {% include "./_time_range.html" with meeting=meeting only %}
                         </li>
                         {% if meeting.host %}
                         <li class="mb-2">
