@@ -1,9 +1,10 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.conf import settings
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, connections, transaction
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -38,6 +39,41 @@ def make_meeting(
         ends_at=starts_at + length,
         is_check_in_enabled=is_check_in_enabled,
     )
+
+
+@override_settings(DEBUG=True, TIME_ZONE="America/New_York")
+class MeetingTimeDisplayTests(SimpleTestCase):
+    def render_meeting(self, start, end):
+        meeting = Meeting(pk=1, semester_id="test", starts_at=start, ends_at=end)
+        return render_to_string("portal/meetings/detail.html", {"meeting": meeting})
+
+    def test_multi_day_meeting_shows_both_dates(self):
+        start = datetime(2024, 10, 11, 22, tzinfo=UTC)
+        html = self.render_meeting(start, start + timedelta(days=2))
+        self.assertInHTML("Friday, 10/11, 6 p.m. -<br>Sunday, 10/13, 6 p.m.", html)
+
+    def test_same_local_day_keeps_single_date_across_utc_midnight(self):
+        start = datetime(2024, 10, 11, 23, tzinfo=UTC)
+        html = self.render_meeting(start, start + timedelta(hours=2))
+        self.assertInHTML("Friday, 10/11<br>7 p.m. - 9 p.m.", html)
+
+    def test_overnight_meeting_on_one_utc_date(self):
+        start = datetime(2024, 10, 12, 3, tzinfo=UTC)
+        html = self.render_meeting(start, start + timedelta(hours=2))
+        self.assertInHTML("Friday, 10/11, 11 p.m. -<br>Saturday, 10/12, 1 a.m.", html)
+
+    def test_index_shows_ranges_for_ongoing_and_upcoming_meetings(self):
+        template = "portal/meetings/index.html"
+        start = datetime(2024, 10, 11, 22, tzinfo=UTC)
+        meeting = Meeting(pk=1, semester_id="test", starts_at=start)
+        for group in ("ongoing_meetings", "upcoming_meetings"):
+            with self.subTest(group=group):
+                meeting.ends_at = start + timedelta(days=2)
+                html = render_to_string(template, {group: [meeting]})
+                self.assertInHTML("Friday, 10/11, 6 p.m. - Sunday, 10/13, 6 p.m.", html)
+                meeting.ends_at = start + timedelta(hours=1)
+                html = render_to_string(template, {group: [meeting]})
+                self.assertInHTML("Friday, 10/11 @ 6 p.m. - 7 p.m.", html)
 
 
 class AttendanceCodeValidityTests(SimpleTestCase):

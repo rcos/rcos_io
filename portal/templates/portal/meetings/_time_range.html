@@ -1,0 +1,9 @@
+<span class="is-inline-block" style="vertical-align: top;">
+    {% if meeting.starts_at|date:"Y-m-d" == meeting.ends_at|date:"Y-m-d" %}
+        {{ meeting.starts_at|date:"l, n/j" }}{% if inline %} @ {% else %}<br>{% endif %}
+        {{ meeting.starts_at|date:"P" }} - {{ meeting.ends_at|date:"P" }}
+    {% else %}
+        {{ meeting.starts_at|date:"l, n/j, P" }} -{% if not inline %}<br>{% endif %}
+        {{ meeting.ends_at|date:"l, n/j, P" }}
+    {% endif %}
+</span>
